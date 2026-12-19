@@ -171,10 +171,101 @@ else()
     message(STATUS "RenderMark: JKQTMathText not found; math formulas will use the text fallback")
 endif()
 
-# cmark-gfm 由 vcpkg 提供。启用 MARKQML_USE_CMARK_CJK 时，仓库内的 overlay port 会把
-# CJK fork 以同名的 cmark-gfm 包安装，这里无需区分实现来源。
-find_package(cmark-gfm CONFIG REQUIRED)
-find_package(cmark-gfm-extensions CONFIG REQUIRED)
+# cmark-gfm 优先使用 CONFIG 包（vcpkg 或发行版提供）。启用 MARKQML_USE_CMARK_CJK 时，
+# 仓库内的 overlay port 会把 CJK fork 以同名的 cmark-gfm 包安装，这里无需区分实现来源。
+# GNU/Linux 上若只安装了源码构建或发行版开发包（旧导出文件名不叫 *Config.cmake，或
+# 没有 CMake 包），回退到 pkg-config / find_path + find_library，生成同名 IMPORTED 目标，
+# 让 GCC / Clang 无需 vcpkg 也能直接构建。
+set(CMARK_GFM_ROOT "" CACHE PATH "Optional cmark-gfm install prefix used by the GNU/Linux fallback")
+find_package(cmark-gfm CONFIG QUIET)
+find_package(cmark-gfm-extensions CONFIG QUIET)
+if(NOT TARGET libcmark-gfm OR NOT TARGET libcmark-gfm-extensions)
+    if(WIN32)
+        message(FATAL_ERROR
+            "cmark-gfm CMake package not found. Install it with vcpkg "
+            "(MARKQML_USE_CMARK_CJK selects the in-repo overlay port).")
+    endif()
+
+    set(_cmark_gfm_hints "")
+    if(CMARK_GFM_ROOT)
+        list(APPEND _cmark_gfm_hints "${CMARK_GFM_ROOT}")
+    endif()
+    # Debian/Ubuntu multiarch layouts place libraries in lib/<arch>-linux-gnu;
+    # CMake normally searches them implicitly, but list them explicitly so a
+    # custom CMARK_GFM_ROOT or a minimal toolchain behaves the same way.
+    set(_cmark_gfm_lib_suffixes lib lib64)
+    if(CMAKE_LIBRARY_ARCHITECTURE)
+        list(PREPEND _cmark_gfm_lib_suffixes "lib/${CMAKE_LIBRARY_ARCHITECTURE}")
+    endif()
+    find_package(PkgConfig QUIET)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(CMARK_GFM QUIET libcmark-gfm)
+        pkg_check_modules(CMARK_GFM_EXTENSIONS QUIET libcmark-gfm-extensions)
+    endif()
+
+    if(NOT TARGET libcmark-gfm)
+        find_path(CMARK_GFM_INCLUDE_DIR
+            NAMES cmark-gfm.h
+            HINTS ${_cmark_gfm_hints} ${CMARK_GFM_INCLUDE_DIRS}
+            PATH_SUFFIXES include)
+        find_library(CMARK_GFM_LIBRARY
+            NAMES cmark-gfm libcmark-gfm
+            HINTS ${_cmark_gfm_hints} ${CMARK_GFM_LIBRARY_DIRS}
+            PATH_SUFFIXES ${_cmark_gfm_lib_suffixes})
+        if(NOT CMARK_GFM_INCLUDE_DIR OR NOT CMARK_GFM_LIBRARY)
+            message(FATAL_ERROR
+                "cmark-gfm not found. Install the cmark-gfm development package, "
+                "pass -Dcmark-gfm_DIR=..., or set CMARK_GFM_ROOT to an install prefix.")
+        endif()
+        if(CMARK_GFM_LIBRARY MATCHES "\\.a$")
+            set(_cmark_gfm_type STATIC)
+        elseif(CMARK_GFM_LIBRARY MATCHES "\\.(so|dylib)(\\..*)?$")
+            set(_cmark_gfm_type SHARED)
+        else()
+            set(_cmark_gfm_type UNKNOWN)
+        endif()
+        add_library(libcmark-gfm ${_cmark_gfm_type} IMPORTED GLOBAL)
+        set_target_properties(libcmark-gfm PROPERTIES
+            IMPORTED_LOCATION "${CMARK_GFM_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_INCLUDE_DIR}")
+        message(STATUS "RenderMark: using cmark-gfm at ${CMARK_GFM_LIBRARY}")
+    endif()
+
+    if(NOT TARGET libcmark-gfm-extensions)
+        if(NOT CMARK_GFM_INCLUDE_DIR)
+            find_path(CMARK_GFM_INCLUDE_DIR
+                NAMES cmark-gfm.h
+                HINTS ${_cmark_gfm_hints} ${CMARK_GFM_EXTENSIONS_INCLUDE_DIRS}
+                PATH_SUFFIXES include)
+        endif()
+        if(NOT CMARK_GFM_INCLUDE_DIR)
+            message(FATAL_ERROR
+                "cmark-gfm header not found. Install the cmark-gfm development package, "
+                "pass -Dcmark-gfm_DIR=..., or set CMARK_GFM_ROOT.")
+        endif()
+        find_library(CMARK_GFM_EXT_LIBRARY
+            NAMES cmark-gfm-extensions libcmark-gfm-extensions
+            HINTS ${_cmark_gfm_hints} ${CMARK_GFM_EXTENSIONS_LIBRARY_DIRS}
+            PATH_SUFFIXES ${_cmark_gfm_lib_suffixes})
+        if(NOT CMARK_GFM_EXT_LIBRARY)
+            message(FATAL_ERROR
+                "cmark-gfm-extensions not found. Install the cmark-gfm development package, "
+                "pass -Dcmark-gfm-extensions_DIR=..., or set CMARK_GFM_ROOT.")
+        endif()
+        if(CMARK_GFM_EXT_LIBRARY MATCHES "\\.a$")
+            set(_cmark_gfm_ext_type STATIC)
+        elseif(CMARK_GFM_EXT_LIBRARY MATCHES "\\.(so|dylib)(\\..*)?$")
+            set(_cmark_gfm_ext_type SHARED)
+        else()
+            set(_cmark_gfm_ext_type UNKNOWN)
+        endif()
+        add_library(libcmark-gfm-extensions ${_cmark_gfm_ext_type} IMPORTED GLOBAL)
+        set_target_properties(libcmark-gfm-extensions PROPERTIES
+            IMPORTED_LOCATION "${CMARK_GFM_EXT_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${CMARK_GFM_INCLUDE_DIR}"
+            INTERFACE_LINK_LIBRARIES libcmark-gfm)
+    endif()
+endif()
 
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -239,3 +330,73 @@ install(TARGETS appMarkQml
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
+
+# QML 回归测试接入 CTest：有 qmltestrunner 时注册测试，不改变默认构建产物。
+option(MARKQML_ENABLE_TESTS "Register RenderMark QML tests with CTest when qmltestrunner is available" ON)
+if(MARKQML_ENABLE_TESTS)
+    enable_testing()
+    find_package(Qt6 QUIET COMPONENTS QmlTools)
+    set(_markqml_qmltestrunner "")
+    if(TARGET Qt6::qmltestrunner)
+        set(_markqml_qmltestrunner "$<TARGET_FILE:Qt6::qmltestrunner>")
+    else()
+        find_program(QMLTESTRUNNER_EXECUTABLE NAMES qmltestrunner qmltestrunner.exe)
+        if(QMLTESTRUNNER_EXECUTABLE)
+            set(_markqml_qmltestrunner "${QMLTESTRUNNER_EXECUTABLE}")
+        endif()
+    endif()
+
+    if(_markqml_qmltestrunner)
+        set(_markqml_test_lib_dirs "${CMAKE_BINARY_DIR}/RenderMark" "${CMAKE_BINARY_DIR}")
+        foreach(_markqml_target libcmark-gfm libcmark-gfm-extensions)
+            if(TARGET ${_markqml_target})
+                foreach(_markqml_prop
+                        IMPORTED_LOCATION IMPORTED_LOCATION_RELEASE
+                        IMPORTED_LOCATION_DEBUG IMPORTED_IMPLIB_RELEASE)
+                    get_target_property(_markqml_location ${_markqml_target} ${_markqml_prop})
+                    if(_markqml_location AND NOT _markqml_location MATCHES "NOTFOUND$")
+                        get_filename_component(_markqml_dir "${_markqml_location}" DIRECTORY)
+                        list(APPEND _markqml_test_lib_dirs "${_markqml_dir}")
+                    endif()
+                endforeach()
+            endif()
+        endforeach()
+        list(REMOVE_DUPLICATES _markqml_test_lib_dirs)
+
+        if(WIN32)
+            set(_markqml_lib_var "PATH")
+            set(_markqml_path_sep ";")
+            set(_markqml_loader "$ENV{PATH}")
+        elseif(APPLE)
+            set(_markqml_lib_var "DYLD_LIBRARY_PATH")
+            set(_markqml_path_sep ":")
+            set(_markqml_loader "$ENV{DYLD_LIBRARY_PATH}")
+        else()
+            set(_markqml_lib_var "LD_LIBRARY_PATH")
+            set(_markqml_path_sep ":")
+            set(_markqml_loader "$ENV{LD_LIBRARY_PATH}")
+        endif()
+        string(JOIN "${_markqml_path_sep}" _markqml_lib_path ${_markqml_test_lib_dirs})
+        set(_markqml_test_lib_env "${_markqml_lib_var}=${_markqml_lib_path}${_markqml_path_sep}${_markqml_loader}")
+
+        set(_markqml_test_platform_env "")
+        if(NOT WIN32)
+            set(_markqml_test_platform_env "QT_QPA_PLATFORM=offscreen")
+        endif()
+        add_test(NAME RenderMarkQmlTests
+            COMMAND ${CMAKE_COMMAND} -E env
+                ${_markqml_test_platform_env}
+                "QML2_IMPORT_PATH=${CMAKE_BINARY_DIR}"
+                "${_markqml_test_lib_env}"
+                ${_markqml_qmltestrunner}
+                -import ${CMAKE_BINARY_DIR}
+                -input ${CMAKE_SOURCE_DIR}/tests
+        )
+        set_tests_properties(RenderMarkQmlTests PROPERTIES
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        )
+        message(STATUS "MarkQml: QML tests registered with CTest (ctest --test-dir <build>)")
+    else()
+        message(STATUS "MarkQml: qmltestrunner not found; QML tests are not registered with CTest")
+    endif()
+endif()

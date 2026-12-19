@@ -11,9 +11,10 @@ Column {
     required property MarkRenderHost renderMark
     property bool animate: true
 
-    width: childrenRect.width
+    width: root.renderMark && root.renderMark.wrapContent
+        ? root.renderMark.width : childrenRect.width
     height: childrenRect.height
-    spacing: 8
+    spacing: 0
 
     Repeater {
         model: root.model
