@@ -22,6 +22,8 @@ class RENDERMARK_EXPORT MarkdownResourceResolver : public QObject
 public:
     explicit MarkdownResourceResolver(QObject *parent = nullptr);
 
+    Q_INVOKABLE bool isSafeLinkUrl(const QString &url) const;
+    Q_INVOKABLE bool isSafeImageUrl(const QString &url) const;
     Q_INVOKABLE QString resolveResourceUrl(const QString &url,
                                            const QUrl &baseUrl = QUrl()) const;
     Q_INVOKABLE QString sanitizeHtml(const QString &html,

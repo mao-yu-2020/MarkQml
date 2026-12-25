@@ -500,7 +500,6 @@ Flickable {
 
     function setDaylightTheme() {
         markStyle.textColor = "#1a1a2e"
-        markStyle.baseFontSize = 14
 
         markStyle.textStyle.color = "#1a1a2e"
         markStyle.linkStyle.color = "#2563eb"
@@ -527,7 +526,6 @@ Flickable {
 
     function setMidnightTheme() {
         markStyle.textColor = "#c9d1d9"
-        markStyle.baseFontSize = 14
 
         markStyle.textStyle.color = "#c9d1d9"
         markStyle.linkStyle.color = "#58a6ff"
@@ -554,7 +552,6 @@ Flickable {
 
     function setGlacierTheme() {
         markStyle.textColor = "#0c4a6e"
-        markStyle.baseFontSize = 14
 
         markStyle.textStyle.color = "#0c4a6e"
         markStyle.linkStyle.color = "#0284c7"
@@ -581,7 +578,6 @@ Flickable {
 
     function setCaramelTheme() {
         markStyle.textColor = "#431407"
-        markStyle.baseFontSize = 14
 
         markStyle.textStyle.color = "#431407"
         markStyle.linkStyle.color = "#c2410c"
@@ -608,7 +604,6 @@ Flickable {
 
     function setForestTheme() {
         markStyle.textColor = "#14532d"
-        markStyle.baseFontSize = 14
 
         markStyle.textStyle.color = "#14532d"
         markStyle.linkStyle.color = "#16a34a"
@@ -635,7 +630,6 @@ Flickable {
 
     function setNeonTheme() {
         markStyle.textColor = "#e2e8f0"
-        markStyle.baseFontSize = 14
 
         markStyle.textStyle.color = "#e2e8f0"
         markStyle.linkStyle.color = "#c084fc"
@@ -672,12 +666,8 @@ Flickable {
      * web/mail links; Markdown that fails this test stays as plain text.
      */
     function isSafeUrl(url) {
-        if (url === undefined || url === null)
-            return false
-        var value = String(url).trim()
-        if (!value || /[\u0000-\u001f]/.test(value))
-            return false
-        return /^(https?:\/\/|mailto:)/i.test(value)
+        return _resourceResolver.isSafeLinkUrl(
+            url === undefined || url === null ? "" : String(url))
     }
 
     function openLink(url) {
@@ -693,20 +683,7 @@ Flickable {
      * are resolved against baseUrl by the image components.
      */
     function isSafeImageUrl(url) {
-        if (url === undefined || url === null)
-            return false
-        var value = String(url).trim()
-        if (!value || /[\u0000-\u001f]/.test(value))
-            return false
-        if (/^[a-z]:[\/\\]/i.test(value))
-            return true
-        var match = value.match(/^([a-z][a-z0-9+.-]*):/i)
-        if (!match)
-            return true
-        var scheme = match[1].toLowerCase()
-        if (scheme === "http" || scheme === "https"
-                || scheme === "file" || scheme === "qrc")
-            return true
-        return scheme === "data" && /^data:image\//i.test(value)
+        return _resourceResolver.isSafeImageUrl(
+            url === undefined || url === null ? "" : String(url))
     }
 }

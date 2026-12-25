@@ -53,8 +53,21 @@ TestCase {
     function render(markdown) {
         var item = renderComponent.createObject(this)
         item.markdown = markdown
-        wait(120)
+        waitForRendering(item, 2000)
         return item
+    }
+
+    function test_private_use_text_is_preserved() {
+        var marker = String.fromCharCode(0xE000) + "M0" + String.fromCharCode(0xE001)
+        var item = render(marker + " and $x$")
+        var rows = item.tree.findAll("text")
+        var preserved = false
+        for (var i = 0; i < rows.length; ++i) {
+            if (rows[i].content.indexOf(marker) >= 0)
+                preserved = true
+        }
+        verify(preserved)
+        item.destroy()
     }
 
     function test_display_math_dollar() {
@@ -247,6 +260,27 @@ TestCase {
             verify(found[i].implicitWidth > 0)
             verify(found[i].implicitHeight > 0)
         }
+        item.destroy()
+    }
+
+    function test_macro_redefinition_semantics() {
+        var item = render("$\\newcommand{\\foo}{first}$\n\n"
+                        + "$\\providecommand{\\foo}{second}$\n\n$\\foo$\n\n"
+                        + "$\\renewcommand{\\foo}{third}$\n\n$\\foo$")
+        var formulas = item.tree.findAll("math_inline")
+        compare(formulas.length, 2)
+        compare(formulas[0].content, "first")
+        compare(formulas[1].content, "third")
+        item.destroy()
+    }
+
+    function test_macro_optional_default_argument() {
+        var item = render("$\\newcommand{\\greet}[2][D]{#1#2}$\n\n"
+                        + "$\\greet{X}$ and $\\greet[Y]{X}$")
+        var formulas = item.tree.findAll("math_inline")
+        compare(formulas.length, 2)
+        compare(formulas[0].content, "DX")
+        compare(formulas[1].content, "YX")
         item.destroy()
     }
 

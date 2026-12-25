@@ -7,6 +7,7 @@
 #include <QCache>
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QFile>
 #include <QImageReader>
 #include <QJSEngine>
@@ -41,10 +42,19 @@ QCache<QString, QImage> &resourceImageCache()
     return cache;
 }
 
-QSet<QString> &failedResourceCache()
+constexpr qint64 kFailureRetryDelayMs = 30000;
+
+QHash<QString, qint64> &failedResourceCache()
 {
-    static QSet<QString> cache;
+    static QHash<QString, qint64> cache;
     return cache;
+}
+
+bool resourceRecentlyFailed(const QString &key)
+{
+    const auto it = failedResourceCache().constFind(key);
+    return it != failedResourceCache().cend()
+        && QDateTime::currentMSecsSinceEpoch() - it.value() < kFailureRetryDelayMs;
 }
 
 void markResourceFailed(const QString &key)
@@ -52,19 +62,59 @@ void markResourceFailed(const QString &key)
     auto &failed = failedResourceCache();
     if (failed.size() >= kMaxFailedResources)
         failed.clear();
-    failed.insert(key);
+    failed.insert(key, QDateTime::currentMSecsSinceEpoch());
 }
 
-QSet<QString> &loadingResources()
+struct ResourceRequest
 {
-    static QSet<QString> set;
-    return set;
+    QNetworkReply *reply = nullptr;
+    QList<QPointer<MarkdownInlineRenderer>> subscribers;
+};
+
+QHash<QString, ResourceRequest> &loadingResources()
+{
+    static QHash<QString, ResourceRequest> requests;
+    return requests;
 }
 
-QList<QPointer<MarkdownInlineRenderer>> &liveRenderers()
+void subscribeResource(const QString &key, MarkdownInlineRenderer *renderer)
 {
-    static QList<QPointer<MarkdownInlineRenderer>> list;
-    return list;
+    if (!renderer)
+        return;
+    auto &request = loadingResources()[key];
+    if (!request.subscribers.contains(renderer))
+        request.subscribers.append(renderer);
+}
+
+QList<QPointer<MarkdownInlineRenderer>> takeResourceSubscribers(const QString &key)
+{
+    return loadingResources().take(key).subscribers;
+}
+
+void unsubscribeRenderer(MarkdownInlineRenderer *renderer)
+{
+    QList<QNetworkReply *> abandonedReplies;
+    auto &requests = loadingResources();
+    for (auto it = requests.begin(); it != requests.end();) {
+        it->subscribers.removeAll(renderer);
+        if (it->subscribers.isEmpty()) {
+            if (it->reply)
+                abandonedReplies.append(it->reply);
+            it = requests.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (QNetworkReply *reply : abandonedReplies)
+        reply->abort();
+}
+
+void notifyResourceSubscribers(const QList<QPointer<MarkdownInlineRenderer>> &subscribers)
+{
+    for (MarkdownInlineRenderer *renderer : subscribers) {
+        if (renderer)
+            renderer->rerender();
+    }
 }
 
 void insertCachedResource(const QString &key, const QImage &image)
@@ -75,15 +125,6 @@ void insertCachedResource(const QString &key, const QImage &image)
         * qMax(1, image.depth() / 8);
     const int cost = int(qBound<qint64>(1, bytes, qint64(kMaxImageCacheCost)));
     resourceImageCache().insert(key, new QImage(image), cost);
-}
-
-void notifyLiveRenderers()
-{
-    const auto list = liveRenderers();
-    for (MarkdownInlineRenderer *renderer : list) {
-        if (renderer)
-            renderer->rerender();
-    }
 }
 
 QNetworkAccessManager *sharedNetworkManager()
@@ -175,10 +216,13 @@ QImage readImageDevice(QIODevice *device)
     return reader.read();
 }
 
-bool startRemoteImageRequest(const QUrl &url, const QString &cacheKey)
+bool startRemoteImageRequest(const QUrl &url, const QString &cacheKey,
+                             MarkdownInlineRenderer *subscriber)
 {
-    if (loadingResources().contains(cacheKey))
+    if (loadingResources().contains(cacheKey)) {
+        subscribeResource(cacheKey, subscriber);
         return true;
+    }
     QNetworkAccessManager *manager = sharedNetworkManager();
     if (!manager)
         return false;
@@ -190,7 +234,10 @@ bool startRemoteImageRequest(const QUrl &url, const QString &cacheKey)
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply *reply = manager->get(request);
-    loadingResources().insert(cacheKey);
+    ResourceRequest resourceRequest;
+    resourceRequest.reply = reply;
+    resourceRequest.subscribers.append(subscriber);
+    loadingResources().insert(cacheKey, resourceRequest);
 
     const auto buffer = std::make_shared<QByteArray>();
     const auto tooLarge = std::make_shared<bool>(false);
@@ -217,7 +264,7 @@ bool startRemoteImageRequest(const QUrl &url, const QString &cacheKey)
         const bool ok = !*tooLarge && reply->error() == QNetworkReply::NoError
             && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() < 400;
         reply->deleteLater();
-        loadingResources().remove(cacheKey);
+        const auto subscribers = takeResourceSubscribers(cacheKey);
 
         QImage image;
         if (ok) {
@@ -232,24 +279,24 @@ bool startRemoteImageRequest(const QUrl &url, const QString &cacheKey)
             insertCachedResource(cacheKey, image);
             failedResourceCache().remove(cacheKey);
         }
-        notifyLiveRenderers();
+        notifyResourceSubscribers(subscribers);
     });
     return true;
 }
 
-QImage loadImageResource(const QUrl &url)
+QImage loadImageResource(const QUrl &url, MarkdownInlineRenderer *subscriber)
 {
     const QString cacheKey = url.toString();
     auto &cache = resourceImageCache();
     if (QImage *cached = cache.object(cacheKey))
         return *cached;
-    if (failedResourceCache().contains(cacheKey))
+    if (resourceRecentlyFailed(cacheKey))
         return QImage();
 
     QImage image;
     const QString scheme = url.scheme().toLower();
     if (scheme == QStringLiteral("http") || scheme == QStringLiteral("https")) {
-        startRemoteImageRequest(url, cacheKey);
+        startRemoteImageRequest(url, cacheKey, subscriber);
         return QImage();
     }
     if (scheme == QStringLiteral("data")) {
@@ -363,12 +410,11 @@ struct MarkdownInlineRenderer::RenderContext
 MarkdownInlineRenderer::MarkdownInlineRenderer(QObject *parent)
     : QObject(parent)
 {
-    liveRenderers().append(this);
 }
 
 MarkdownInlineRenderer::~MarkdownInlineRenderer()
 {
-    liveRenderers().removeAll(this);
+    unsubscribeRenderer(this);
 }
 
 MarkNodeRow MarkdownInlineRenderer::node() const
@@ -378,6 +424,7 @@ MarkNodeRow MarkdownInlineRenderer::node() const
 
 void MarkdownInlineRenderer::setNode(const MarkNodeRow &node)
 {
+    unsubscribeRenderer(this);
     _node = node;
     emit nodeChanged();
     scheduleRender();
@@ -392,6 +439,7 @@ void MarkdownInlineRenderer::setRenderMark(QObject *mark)
 {
     if (_renderMark == mark)
         return;
+    unsubscribeRenderer(this);
     _renderMark = mark;
     emit renderMarkChanged();
     scheduleRender();
@@ -706,7 +754,7 @@ QString MarkdownInlineRenderer::renderImage(const MarkNodeRow &node, RenderConte
 
     const QString key = resourceKey(QStringLiteral("markdown-image://image/"),
                                     resolved.toString());
-    const QImage image = loadImageResource(resolved);
+    const QImage image = loadImageResource(resolved, this);
     if (image.isNull())
         return fallback;
 

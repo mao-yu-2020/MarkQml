@@ -6,6 +6,7 @@
 #include <QHash>
 #include <QImage>
 #include <QObject>
+#include <QPointer>
 #include <QQuickTextDocument>
 #include <QString>
 #include <QStringList>
@@ -115,8 +116,8 @@ private:
     QString resourceKey(const QString &prefix, const QString &value) const;
 
     MarkNodeRow _node;
-    QObject *_renderMark = nullptr;
-    QQuickTextDocument *_textDocument = nullptr;
+    QPointer<QObject> _renderMark;
+    QPointer<QQuickTextDocument> _textDocument;
     int _headingLevel = 0;
     bool _isTableCell = false;
     bool _isHeaderCell = false;

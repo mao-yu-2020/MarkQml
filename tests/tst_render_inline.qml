@@ -23,7 +23,7 @@ TestCase {
         if (baseUrl !== undefined)
             item.baseUrl = baseUrl
         item.markdown = markdown
-        wait(120)
+        waitForRendering(item, 2000)
         return item
     }
 

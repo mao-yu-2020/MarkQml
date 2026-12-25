@@ -38,6 +38,10 @@ Item {
     readonly property color boxBackground: astStyle.codeBlockStyle.background
     readonly property color textColor: astStyle.codeBlockStyle.color
     readonly property string source: root.node.content
+    readonly property int maxSourceCharacters: 262144
+    readonly property int maxLineCharacters: 4096
+    readonly property int maxDiagramNodes: 512
+    readonly property int maxDiagramEdges: 2048
 
     FontMetrics {
         id: labelMetrics
@@ -60,13 +64,22 @@ Item {
             nodes: {},
             edges: []
         }
-        var lines = String(text || "").replace(/\r/g, "").split("\n")
+        var sourceText = String(text || "")
+        if (sourceText.length > root.maxSourceCharacters)
+            return result
+        var lines = sourceText.replace(/\r/g, "").split("\n")
         let hasFlowchartDeclaration = false
+        let hasUnsupportedStatement = false
+        let hasResourceLimitExceeded = false
 
         function ensureNode(id, label) {
             if (!id)
                 return null
             if (!result.nodes[id]) {
+                if (result.order.length >= root.maxDiagramNodes) {
+                    hasResourceLimitExceeded = true
+                    return null
+                }
                 result.nodes[id] = { id: id, label: label !== undefined && label !== "" ? label : id }
                 result.order.push(id)
             } else if (label !== undefined && label !== "") {
@@ -150,7 +163,7 @@ Item {
             var label = ""
             var consumed = 0
             // Arrow with a |label| segment: -->|text|, ---|text|, ==>, -.->, ~~~
-            var m = /^([<]?(?:-{2,}|={2,}|-\.+-?|~{3,}))\s*\|([^|]*)\|/.exec(rest)
+            var m = /^([<]?(?:-{2,}>?|={2,}>?|-\.+-?>?|~{3,}))\s*\|([^|]*)\|/.exec(rest)
             if (m) {
                 consumed = m[0].length
                 label = m[2].trim()
@@ -172,6 +185,10 @@ Item {
 
         for (var li = 0; li < lines.length; ++li) {
             var line = lines[li].trim()
+            if (line.length > root.maxLineCharacters) {
+                hasResourceLimitExceeded = true
+                continue
+            }
             if (line === "" || line.indexOf("%%") === 0)
                 continue
             var directionMatch = /^(flowchart|graph)\s+(LR|RL|TD|TB|BT)\b/i.exec(line)
@@ -195,9 +212,7 @@ Item {
                 var pos = 0
                 var firstNode = parseNodeAt(stmt, pos)
                 if (!firstNode) {
-                    // A statement with no node (for example Mermaid metadata)
-                    // is ignored; the whole block only falls back when nothing
-                    // usable was parsed.
+                    hasUnsupportedStatement = true
                     continue
                 }
                 ensureNode(firstNode.id, firstNode.label)
@@ -206,12 +221,21 @@ Item {
                 var guard = 0
                 while (pos < stmt.length && guard++ < 256) {
                     var arrow = parseArrow(stmt, pos)
-                    if (!arrow)
+                    if (!arrow) {
+                        if (stmt.substring(pos).trim().length > 0)
+                            hasUnsupportedStatement = true
                         break
+                    }
                     var nextNode = parseNodeAt(stmt, arrow.next)
-                    if (!nextNode)
+                    if (!nextNode) {
+                        hasUnsupportedStatement = true
                         break
+                    }
                     ensureNode(nextNode.id, nextNode.label)
+                    if (result.edges.length >= root.maxDiagramEdges) {
+                        hasResourceLimitExceeded = true
+                        break
+                    }
                     result.edges.push({
                         from: current.id,
                         to: nextNode.id,
@@ -220,10 +244,13 @@ Item {
                     current = nextNode
                     pos = nextNode.next
                 }
+                if (stmt.substring(pos).trim().length > 0)
+                    hasUnsupportedStatement = true
             }
         }
 
-        result.ok = hasFlowchartDeclaration && result.order.length > 0
+        result.ok = !hasUnsupportedStatement && !hasResourceLimitExceeded
+            && hasFlowchartDeclaration && result.order.length > 0
         return result
     }
 
@@ -460,7 +487,7 @@ Item {
                 x2 = to.x
                 y2 = to.y + to.height / 2
             }
-            out.push({ x1: x1, y1: y1, x2: x2, y2: y2 })
+            out.push({ x1: x1, y1: y1, x2: x2, y2: y2, label: edge.label || "" })
         }
         return out
     }
@@ -547,6 +574,20 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
+            }
+        }
+
+        Repeater {
+            model: root.diagram.edges
+
+            Text {
+                required property var modelData
+                visible: modelData.label.length > 0
+                x: (modelData.x1 + modelData.x2) / 2 - implicitWidth / 2
+                y: (modelData.y1 + modelData.y2) / 2 - implicitHeight / 2
+                text: modelData.label
+                color: root.textColor
+                font.pixelSize: Math.max(10, root.fontPx - 2)
             }
         }
     }

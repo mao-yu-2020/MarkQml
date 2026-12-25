@@ -72,7 +72,8 @@ if(_markqml_building_android AND VCPKG_OVERLAY_TRIPLETS MATCHES "/vcpkg-triplets
     unset(VCPKG_OVERLAY_TRIPLETS CACHE)
 endif()
 
-if(NOT VCPKG_OVERLAY_TRIPLETS
+set(_markqml_triplet_dir "${CMAKE_BINARY_DIR}/vcpkg-triplets")
+if((NOT VCPKG_OVERLAY_TRIPLETS OR VCPKG_OVERLAY_TRIPLETS STREQUAL _markqml_triplet_dir)
    AND NOT _markqml_vcpkg_toolchain STREQUAL "")
     set(_markqml_qt_prefix "")
     foreach(_candidate_prefix IN LISTS CMAKE_PREFIX_PATH)
@@ -156,6 +157,8 @@ find_package(Qt6 REQUIRED COMPONENTS Quick)
 set(RENDERMARK_ENABLE_MATH_TEXT OFF)
 if(MARKQML_ENABLE_MATH)
     find_package(JKQTMathText6 CONFIG QUIET)
+    find_package(JKQTMath6 CONFIG QUIET
+        PATHS "${_VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/JKQTMathText6")
 endif()
 if(TARGET JKQTPlotter::JKQTMathText)
     set(RENDERMARK_ENABLE_MATH_TEXT ON)
@@ -298,6 +301,7 @@ set(_markqml_runtime_deps "")
 if(RENDERMARK_ENABLE_MATH_TEXT AND NOT ANDROID)
     list(APPEND _markqml_runtime_deps
         $<TARGET_FILE:JKQTPlotter6::JKQTCommon6>
+        $<TARGET_FILE:JKQTPlotter6::JKQTMath6>
         $<TARGET_FILE:JKQTPlotter6::JKQTMathText6>)
 endif()
 foreach(_dep libcmark-gfm libcmark-gfm-extensions
@@ -386,6 +390,44 @@ if(MARKQML_ENABLE_TESTS)
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
             TIMEOUT 60
         )
+        if(NOT ANDROID)
+            if(MSVC)
+                string(REGEX REPLACE "/Tools/MSVC/[^/]+/bin/.*$" "/Auxiliary/Build/vcvars64.bat"
+                    _markqml_vcvars "${CMAKE_CXX_COMPILER}")
+                find_program(_markqml_rc_compiler NAMES rc.exe)
+                get_filename_component(_markqml_rc_arch_dir "${_markqml_rc_compiler}" DIRECTORY)
+                get_filename_component(_markqml_sdk_dir "${_markqml_rc_arch_dir}" DIRECTORY)
+            endif()
+            find_package(Python3 REQUIRED COMPONENTS Interpreter)
+            set(_markqml_consumer_prefix_path "${CMAKE_BINARY_DIR}/consumer-install;${_VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET};${CMAKE_PREFIX_PATH}")
+            string(REGEX REPLACE "/lib/cmake/Qt6$" "/bin" _markqml_qt_bin "${Qt6_DIR}")
+            set(_markqml_consumer_lib_value "${_markqml_qt_bin}${_markqml_path_sep}${CMAKE_BINARY_DIR}/consumer-install/${CMAKE_INSTALL_BINDIR}${_markqml_path_sep}${CMAKE_BINARY_DIR}/consumer-install/${CMAKE_INSTALL_LIBDIR}${_markqml_path_sep}${_markqml_test_lib_path}${_markqml_path_sep}${_markqml_loader}")
+            add_test(NAME RenderMarkInstallConsumerTests
+                COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/run_consumer_smoke.py"
+                    --main-binary-dir "${CMAKE_BINARY_DIR}"
+                    --install-prefix "${CMAKE_BINARY_DIR}/consumer-install"
+                    --consumer-source-dir "${CMAKE_SOURCE_DIR}/tests/consumer"
+                    --consumer-binary-dir "${CMAKE_BINARY_DIR}/consumer-build"
+                    --consumer-prefix-path "${_markqml_consumer_prefix_path}"
+                    --generator "${CMAKE_GENERATOR}"
+                    --build-config "${CMAKE_BUILD_TYPE}"
+                    --c-compiler "${CMAKE_C_COMPILER}"
+                    --cxx-compiler "${CMAKE_CXX_COMPILER}"
+                    --rc-compiler "${_markqml_rc_compiler}"
+                    --sdk-dir "${_markqml_sdk_dir}"
+                    --make-program "${CMAKE_MAKE_PROGRAM}"
+                    --vcvars "${_markqml_vcvars}"
+                    --executable-suffix "${CMAKE_EXECUTABLE_SUFFIX}"
+                    --lib-var "${_markqml_lib_var}"
+                    --lib-value "${_markqml_consumer_lib_value}"
+                    --qml-import-dir "${CMAKE_BINARY_DIR}/consumer-install/${CMAKE_INSTALL_QMLDIR}"
+            )
+            set_tests_properties(RenderMarkInstallConsumerTests PROPERTIES
+                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                ENVIRONMENT "${_markqml_test_lib_env};CMAKE_COMMAND=${CMAKE_COMMAND}"
+                TIMEOUT 180
+            )
+        endif()
         message(STATUS "MarkQml: QML tests registered with CTest (ctest --test-dir <build>)")
     else()
         message(STATUS "MarkQml: qmltestrunner not found; QML tests are not registered with CTest")

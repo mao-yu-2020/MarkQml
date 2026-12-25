@@ -19,7 +19,7 @@ TestCase {
     function create(markdown) {
         var item = renderComponent.createObject(this)
         item.markdown = markdown
-        wait(120)
+        waitForRendering(item, 2000)
         return item
     }
 
@@ -142,9 +142,10 @@ TestCase {
     function test_mermaid_flowchart_renders_natively() {
         var item = renderComponent.createObject(this)
         var count = 0
-        item.mermaidBlockNodeCallback = function(nodeItem) { count++ }
-        item.markdown = "```mermaid\nflowchart LR\n  A[\"Before math\"] --> B[\"Mermaid SVG\"] --> C[\"After math\"]\n```"
-        wait(160)
+        var mermaidItem = null
+        item.mermaidBlockNodeCallback = function(nodeItem) { count++; mermaidItem = nodeItem }
+        item.markdown = "```mermaid\nflowchart LR\n  A[\"Before math\"] -->|处理| B[\"Mermaid SVG\"] --> C[\"After math\"]\n```"
+        tryVerify(function() { return mermaidItem !== null }, 2000)
         var blocks = item.tree.findAll("mermaid_block")
         compare(blocks.length, 1)
         compare(count, 1)
@@ -152,6 +153,8 @@ TestCase {
         verify(text.indexOf("Before math") >= 0)
         verify(text.indexOf("Mermaid SVG") >= 0)
         verify(text.indexOf("After math") >= 0)
+        verify(text.indexOf("处理") >= 0)
+        compare(mermaidItem.diagram.edges[0].label, "处理")
         verify(item.contentHeight > 30)
         item.destroy()
     }
@@ -159,7 +162,7 @@ TestCase {
     function test_mermaid_compact_arrow_syntax_renders() {
         var item = renderComponent.createObject(this)
         item.markdown = "```mermaid\nflowchart LR\n  A-->B\n```"
-        wait(140)
+        tryVerify(function() { return item.contentHeight > 20 }, 2000)
         var blocks = item.tree.findAll("mermaid_block")
         compare(blocks.length, 1)
         verify(item.contentHeight > 20)
@@ -169,7 +172,7 @@ TestCase {
     function test_mermaid_top_down_layout_renders() {
         var item = renderComponent.createObject(this)
         item.markdown = "```mermaid\nflowchart TD\n  Start[\"Start\"] --> End[\"End\"]\n```"
-        wait(140)
+        tryVerify(function() { return item.contentHeight > 40 }, 2000)
         var text = textOf(item)
         verify(text.indexOf("Start") >= 0)
         verify(text.indexOf("End") >= 0)
@@ -182,12 +185,37 @@ TestCase {
         var mermaidItem = null
         item.mermaidBlockNodeCallback = function(nodeItem) { mermaidItem = nodeItem }
         item.markdown = "```mermaid\nsequenceDiagram\n  A->>B: hello\n```"
-        wait(120)
+        tryVerify(function() { return mermaidItem !== null }, 2000)
         var text = textOf(item)
         verify(text.indexOf("sequenceDiagram") >= 0)
         verify(mermaidItem !== null)
         verify(!mermaidItem.diagram.ok)
         verify(item.contentHeight > 20)
+        item.destroy()
+    }
+
+    function test_mermaid_too_many_nodes_falls_back_to_source() {
+        var item = renderComponent.createObject(this)
+        var mermaidItem = null
+        item.mermaidBlockNodeCallback = function(nodeItem) { mermaidItem = nodeItem }
+        var source = "flowchart LR\n"
+        for (var i = 0; i < 520; ++i)
+            source += "N" + i + "\n"
+        item.markdown = "```mermaid\n" + source + "```"
+        tryVerify(function() { return mermaidItem !== null }, 2000)
+        verify(mermaidItem !== null)
+        verify(!mermaidItem.diagram.ok)
+        item.destroy()
+    }
+
+    function test_mermaid_incomplete_statement_falls_back_to_source() {
+        var item = renderComponent.createObject(this)
+        var mermaidItem = null
+        item.mermaidBlockNodeCallback = function(nodeItem) { mermaidItem = nodeItem }
+        item.markdown = "```mermaid\nflowchart LR\n  A -->\n```"
+        tryVerify(function() { return mermaidItem !== null }, 2000)
+        verify(mermaidItem !== null)
+        verify(!mermaidItem.diagram.ok)
         item.destroy()
     }
 
@@ -197,6 +225,18 @@ TestCase {
         item.style.paragraphStyle.bottomMargin = 32
         wait(80)
         verify(item.contentHeight > initialHeight)
+        item.destroy()
+    }
+
+    function test_theme_change_preserves_base_font_size_binding() {
+        var item = create("hello")
+        item.setDaylightTheme()
+        item.baseFontSize = 26
+        compare(item.style.baseFontSize, 26)
+        item.setMidnightTheme()
+        compare(item.style.baseFontSize, 26)
+        item.baseFontSize = 30
+        compare(item.style.baseFontSize, 30)
         item.destroy()
     }
 }

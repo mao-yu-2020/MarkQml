@@ -143,6 +143,21 @@ QString expandMacrosRecursive(const QString &text,
         bool argsOk = true;
         for (int argIndex = 0; argIndex < it->argumentCount; ++argIndex) {
             cursor = skipSpaces(text, cursor);
+            if (argIndex == 0 && it->hasDefaultArgument && cursor < text.size()
+                && text.at(cursor) == QLatin1Char('[')) {
+                const int close = text.indexOf(QLatin1Char(']'), cursor + 1);
+                if (close < 0) {
+                    argsOk = false;
+                    break;
+                }
+                arguments.append(text.mid(cursor + 1, close - cursor - 1));
+                cursor = close + 1;
+                continue;
+            }
+            if (argIndex == 0 && it->hasDefaultArgument) {
+                arguments.append(it->defaultArgument);
+                continue;
+            }
             if (cursor >= text.size()) {
                 argsOk = false;
                 break;
@@ -880,10 +895,15 @@ QString expandDocumentMacros(const QString &latex, QHash<QString, MacroDefinitio
                 cursor = skipSpaces(latex, close + 1);
             }
         }
+        QString defaultArgument;
+        bool hasDefaultArgument = false;
         if (isNewCommand && cursor < latex.size() && latex.at(cursor) == QLatin1Char('[')) {
             const int close = latex.indexOf(QLatin1Char(']'), cursor + 1);
-            if (close > cursor)
+            if (close > cursor) {
+                defaultArgument = latex.mid(cursor + 1, close - cursor - 1);
+                hasDefaultArgument = true;
                 cursor = skipSpaces(latex, close + 1);
+            }
         }
 
         QString body;
@@ -898,7 +918,10 @@ QString expandDocumentMacros(const QString &latex, QHash<QString, MacroDefinitio
         MacroDefinition definition;
         definition.body = body;
         definition.argumentCount = argumentCount;
-        macros.insert(macroName, definition);
+        definition.defaultArgument = defaultArgument;
+        definition.hasDefaultArgument = hasDefaultArgument;
+        if (command == QStringLiteral("\\renewcommand") || !macros.contains(macroName))
+            macros.insert(macroName, definition);
         i = cursor;
     }
 

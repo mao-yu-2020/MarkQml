@@ -226,6 +226,20 @@ TestCase {
         item.destroy()
     }
 
+    function test_link_url_schemes() {
+        let item = create("")
+        verify(item.isSafeUrl("https://example.com"))
+        verify(item.isSafeUrl("http://example.com"))
+        verify(item.isSafeUrl("mailto:test@example.com"))
+        verify(!item.isSafeUrl("docs/markdown-it-parity.md"))
+        verify(!item.isSafeUrl("javascript:alert(1)"))
+        verify(!item.isSafeUrl("file:///tmp/example.txt"))
+        verify(!item.isSafeUrl("data:text/html,hello"))
+        verify(!item.isSafeUrl(""))
+        verify(!item.isSafeUrl("https://exa\nmple.com"))
+        item.destroy()
+    }
+
     function test_unsafe_image_source_is_not_loaded() {
         var item = create("![x](javascript:alert(1))")
         var images = []

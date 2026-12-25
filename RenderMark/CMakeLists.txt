@@ -254,6 +254,7 @@ if(RENDERMARK_ENABLE_MATH_TEXT AND WIN32)
     # JKQTMathText 来自 vcpkg 的 jkqtplotter port，运行时 DLL 必须随包安装。
     install(FILES
         $<TARGET_FILE:JKQTPlotter6::JKQTCommon6>
+        $<TARGET_FILE:JKQTPlotter6::JKQTMath6>
         $<TARGET_FILE:JKQTPlotter6::JKQTMathText6>
         DESTINATION ${CMAKE_INSTALL_BINDIR}
     )

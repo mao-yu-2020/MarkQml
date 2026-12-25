@@ -39,6 +39,8 @@ struct MacroDefinition
 {
     QString body;
     int argumentCount = 0;
+    QString defaultArgument;
+    bool hasDefaultArgument = false;
 };
 
 /**
