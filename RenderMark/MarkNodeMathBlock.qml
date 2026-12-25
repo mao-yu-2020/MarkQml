@@ -23,18 +23,16 @@ Item {
         && root.availableWidth > 0
     readonly property real topMargin: astStyle.mathBlockStyle.topMargin
     readonly property real bottomMargin: astStyle.mathBlockStyle.bottomMargin
-    readonly property bool centered: renderMark !== null
-        && root.node.blockQuoteDepth === 0 && !root.node.inList
+    property bool centered: false
 
     readonly property real fittedWidth: {
         if (!root.wraps || mathItem.implicitWidth <= 0)
             return mathItem.implicitWidth
         return Math.min(mathItem.implicitWidth, root.availableWidth)
     }
-    width: root.wraps
-        ? (root.centered ? root.availableWidth : root.fittedWidth)
-        : (root.centered ? Math.max(mathItem.implicitWidth, renderMark.width)
-                         : mathItem.width)
+    width: root.centered
+        ? (root.wraps ? root.availableWidth : Math.max(mathItem.implicitWidth, renderMark.width))
+        : root.fittedWidth
     implicitHeight: topMargin + mathItem.height + bottomMargin
     height: implicitHeight
 

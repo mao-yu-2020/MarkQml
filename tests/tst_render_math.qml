@@ -39,6 +39,17 @@ TestCase {
         }
     }
 
+    function findMathBlock(item, out) {
+        if (!item || !item.children)
+            return
+        for (var i = 0; i < item.children.length; ++i) {
+            var child = item.children[i]
+            if (child.centered !== undefined && child.fittedWidth !== undefined)
+                out.push(child)
+            findMathBlock(child, out)
+        }
+    }
+
     function render(markdown) {
         var item = renderComponent.createObject(this)
         item.markdown = markdown
@@ -55,6 +66,24 @@ TestCase {
         verify(found[0].implicitHeight > 0)
         verify(found[0].error === "")
         compare(found[0].latex.indexOf("\\frac") >= 0, true)
+        item.destroy()
+    }
+
+    function test_display_math_content_width_and_optional_center() {
+        var item = render("$$E=mc^2$$")
+        var blocks = []
+        findMathBlock(item, blocks)
+        compare(blocks.length, 1)
+        var block = blocks[0]
+        var found = []
+        findMath(block, found)
+        compare(found.length, 1)
+        compare(block.width, found[0].implicitWidth)
+        compare(found[0].x, 0)
+
+        block.centered = true
+        compare(block.width, Math.max(found[0].implicitWidth, item.width))
+        compare(found[0].x, (block.width - found[0].implicitWidth) / 2)
         item.destroy()
     }
 
