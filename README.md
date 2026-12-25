@@ -12,8 +12,9 @@
 - **数据模型 → 渲染模型** — `MarkTree` 保留完整分层结构；`MarkRenderModel` 将其投影为视图可直接遍历的有序块列表，视图与 AST 结构解耦
 - **双渲染视图** — 动态渲染 `MarkBlockView` 按可见区域惰性创建块并自管滚动；全量渲染 `MarkBlockRepeater` 一次创建全部块、尺寸随内容；两者共享同一份渲染模型与节点分发
 - **GFM 扩展** — 表格、删除线、任务列表、自动链接、脚注（默认开启，可按引用顺序编号并点击跳转）
-- **数学公式（可选）** — 块级 `$$...$$` / `\[...\]`、行内 `$...$` / `\(...\)` 与 MathML `<math>` 块由 JKQTMathText 原生排版，缺失时回退可读文本；代码块与货币符号不会被误判
-- **Mermaid 流程图（原生）** — ```` ```mermaid ```` 的 `flowchart`/`graph` 常用方向与链式节点由 QML 原生绘制（无 WebEngine/外部进程），不支持的图类型回退为代码块
+- **数学公式（可选）** — 支持 `$$...$$` / `\[...\]` 块级公式、`$...$` / `\(...\)` 行内公式、info string 为 `math` 的代码块与 MathML `<math>`；由 JKQTMathText 原生排版，关闭依赖或公式无效时回退文本。块级公式默认按内容宽度左对齐；支持跨公式宏、可选默认参数及常见 MathJax 结构，代码块、链接目标和货币符号不会被误判
+- **远程图片与资源策略** — 支持相对本地路径、`file:`、`qrc:`、`data:image/` 与 HTTP(S) 图片；相同远程 URL 合并请求，`allowRemoteImages` 可关闭联网加载
+- **Mermaid 流程图（原生）** — info string 为 `mermaid` 的代码块中，`flowchart`/`graph` 的 `LR`、`RL`、`TD`/`TB`、`BT`、常用节点形状、链式边与边标签由 QML 原生绘制（无 WebEngine/外部进程）；无法完整解析的语句或不支持的图类型回退为源码
 - **CommonMark / GFM 对齐** — 默认按标准语义渲染原始 HTML（安全白名单子集，令牌过滤、事件清理与危险 URL 拦截），支持相对/锚点链接、`0.` 起始有序列表、GFM 表格/任务列表/删除线/自动链接/脚注
 - **行内富文本渲染层** — C++ `MarkdownInlineRenderer` 统一处理行内节点、行内图片（本地 / `data:` / 远程资源注入）、脚注上标和行内公式，并保留节点回调与 `inlineHooks`
 - **HTML 安全策略** — `htmlPolicy` 默认使用白名单安全子集（按 CommonMark 语义渲染 HTML，同时移除脚本/事件/危险样式），也可显式选择转义显示或原始富文本
@@ -131,10 +132,10 @@ JKQTPlotter 不在 vcpkg registry。port 刻意不依赖 vcpkg 的 `qtbase` / `q
 ## 安装 RenderMark 供其他项目使用
 
 ```bash
-# 进入含 cmake_install.cmake 的构建子目录（不是 build/ 根目录）
-cd build/<构建子目录>
-cmake --install . --prefix D:/temp
+cmake --install <已完成构建的构建目录> --prefix D:/temp --config RelWithDebInfo
 ```
+
+安装树与 `qmldir` 目录对应关系的详细说明见 [`RenderMark/INSTALL_GUIDE.md`](RenderMark/INSTALL_GUIDE.md)。
 
 ```
 D:/temp/
@@ -193,7 +194,7 @@ RenderMark {
 | 名称 | 说明 |
 |---|---|
 | `markdown` | Markdown 字符串，变化后自动解析 |
-| `source` | 文件路径或 `file://` URL，变化后自动加载 |
+| `source` | 本地路径、`file://` URL 或 Android `content://` URI，变化后自动加载 |
 | `baseUrl` | 相对图片的基准目录，`source` 加载时自动推导 |
 | `tree` | 顶层 `MarkTree` 数据模型（`parser.parse()` 的返回值），每行带 role 与 `childModel` |
 | `renderModel` | 由 `tree` 投影得到的有序渲染块模型（`MarkRenderModel`），视图实际消费的模型 |
@@ -204,9 +205,11 @@ RenderMark {
 | `footnotes` | 是否解析 GFM 脚注（默认 `true`） |
 | `smartPunctuation` / `hardBreaks` / `validateUtf8` | cmark 解析选项，默认关闭 |
 | `preserveSoftBreaks` | 软换行是否显示为可见换行（默认 `false`，按空格处理） |
-| `htmlPolicy` | `htmlPolicySafeSubset`（默认）/ `htmlPolicyEscape` / `htmlPolicyRaw` |
+| `wrapContent` | 是否按宿主宽度约束并换行（默认 `false`，长行可扩展内容宽度并横向查看） |
+| `allowRemoteImages` | 是否允许加载 HTTP(S) 远程图片（默认 `true`） |
+| `htmlPolicy` | `htmlPolicyEscape`（0）/ `htmlPolicySafeSubset`（1，默认）/ `htmlPolicyRaw`（2，仅用于可信文档） |
 | `inlineHooks` | 行内节点钩子：`{ type: function(node, defaultHtml) => html }` |
-| `openLinksExternally` | 点击安全链接时是否默认交给系统浏览器（默认 `true`） |
+| `openLinksExternally` | 点击 `http`、`https`、`mailto` 安全链接时是否交给系统浏览器（默认 `true`） |
 | `fitContent` | `false`（默认）走动态块视图，按可见区域创建并自管滚动；`true` 走全量块视图，高度跟随内容、滚动交给外层 |
 | `animate` | 块淡入动画，动态与全量视图统一；流式输出时可关 |
 
@@ -231,9 +234,9 @@ Component.onCompleted: {
 }
 ```
 
-自定义文件与内置组件遵循同一约定：声明 `required property markNodeRow node` 与 `required property MarkRenderHost renderMark`。`node` 是模型行的值类型副本（C++ `MarkNodeRow` 的 QML 映射，字段与 role 同名），`renderMark` 是渲染宿主 `MarkRenderHost`，提供 `style`、`nodeSources`、`baseUrl` 与链接安全策略。相对路径以 `MarkNodeComponent.qml` 所在目录为基准，外部工程建议写绝对 URL；改动只影响之后创建的节点，已在屏的内容需重设 `markdown` / `tree` 才会重建。
+自定义文件与内置组件遵循同一约定：声明 `required property markNodeRow node` 与 `required property MarkRenderHost renderMark`。`node` 是模型行的值类型副本（C++ `MarkNodeRow` 的 QML 映射，字段与 role 同名），`renderMark` 是渲染宿主 `MarkRenderHost`，提供 `style`、`nodeSources`、`baseUrl` 与链接安全策略。相对路径以 `MarkNodeComponent.qml` 所在目录为基准（内置映射使用 `nodes/...` 和 `views/...`），外部工程建议写绝对 URL；改动只影响之后创建的节点，已在屏的内容需重设 `markdown` / `tree` 才会重建。内置块级公式组件提供 `centered` 属性，默认 `false`，自定义包装组件可显式设为 `true` 居中。
 
-可替换键为 cmark 类型字符串：`document`、`paragraph`、`heading`、`text`、`link`、`image`、`list`、`item`、`tasklist`、`code_block`、`code`、`block_quote`、`thematic_break`、`table`、`table_header`、`table_row`、`table_cell`、`strong`、`emph`、`strikethrough`、`html_block`、`html_inline`、`footnote_definition`、`footnote_reference`、`softbreak`、`linebreak`、`math_inline`、`unknown`。
+可替换键为 cmark 类型字符串：`document`、`paragraph`、`heading`、`text`、`link`、`image`、`list`、`item`、`tasklist`、`code_block`、`code`、`block_quote`、`thematic_break`、`table`、`table_header`、`table_row`、`table_cell`、`strong`、`emph`、`strikethrough`、`html_block`、`mermaid_block`、`html_inline`、`footnote_definition`、`footnote_reference`、`softbreak`、`linebreak`、`math_inline`、`math_block`、`unknown`。
 
 ### 节点回调与交互信号
 
@@ -294,26 +297,31 @@ RenderMark {
 
 ```
 MarkQml/
-├─ CMakeLists.txt            根配置（vcpkg、开关、triplet）
-├─ vcpkg.json                manifest features
-├─ vcpkg-configuration.json  overlay ports 挂载
-├─ vcpkg-ports/
-│  ├─ cmark-gfm-cjk/         CJK fork（安装为同名包 cmark-gfm）
-│  └─ jkqtplotter/           用本机 / Android Qt 编译 JKQTMathText
-├─ main.cpp / Main.qml       演示程序（打开文件、主题）
+├─ CMakeLists.txt            根配置（vcpkg、开关、triplet、测试注册）
+├─ Doxyfile                  Doxygen 中文 API 文档配置
+├─ vcpkg.json / vcpkg-configuration.json
+├─ vcpkg-ports/              cmark-gfm-cjk 与 jkqtplotter overlay ports
+├─ main.cpp / Main.qml       演示程序
 ├─ AndroidFilePicker.*       Android content:// 文件选择
-├─ RenderMark/               渲染库：QML 模块、解析器、模型与视图
-│  ├─ Mark.cpp               解析器，直接产出模型树
-│  ├─ MarkNodeModel.*        分层节点数据模型（role + childModel）
-│  ├─ MarkTree.*             顶层数据模型与查询接口
-│  ├─ MarkRenderProjection.* 数据模型 → 渲染块投影（透明容器展开）
-│  ├─ MarkRenderModel.*      面向视图的有序渲染块列表模型
-│  ├─ MarkRenderHost.qml     渲染宿主契约（样式 / 链接 / 节点映射）
-│  ├─ MarkBlockView.qml      动态渲染视图（ListView，按需创建）
-│  ├─ MarkBlockRepeater.qml  全量渲染视图（Column + Repeater）
-│  └─ MarkNodeComponent.qml  节点分发器（Loader）
-├─ tests/                    QML 回归测试与 fixtures
-└─ docs/                     设计与审阅文档
+├─ RenderMark/
+│  ├─ CMakeLists.txt         RenderMark QML 模块、安装与导出
+│  ├─ cmake/                 RenderMarkConfig.cmake.in
+│  ├─ src/
+│  │  ├─ document/           DocumentSource：文档来源与基准 URL
+│  │  ├─ parser/             Mark、cmark 会话、公式预处理与 AST 构建
+│  │  ├─ model/              节点模型、树、投影与渲染模型
+│  │  ├─ math/               数学排版与 MathTextItem
+│  │  ├─ inline/             MarkdownInlineRenderer
+│  │  └─ support/            URL、HTML 安全策略与 QML 包装
+│  └─ qml/
+│     ├─ RenderMark.qml      根组件与两种视图切换
+│     ├─ MarkRenderHost.qml  样式、主题、交互信号与节点映射
+│     ├─ MarkNodeComponent.qml
+│     ├─ views/              动态/全量视图与递归容器
+│     ├─ inline/             MarkInlineText
+│     └─ nodes/              各 AST 节点渲染组件
+├─ tests/                    QML 回归测试、独立安装消费测试与夹具
+└─ docs/                     对比、审阅记录与历史档案
 ```
 
 ## 测试
@@ -329,7 +337,17 @@ qmltestrunner -input tests/tst_render_mark.qml \
   -import build -import build/RenderMark
 ```
 
-七套用例：`tst_render_mark`（布局、表格、任务列表、代码块、HTML 转义、链接安全与模式切换）、`tst_render_inline`（行内图片资源、行内公式、脚注引用、hooks/回调与 HTML 策略）、`tst_render_blocks`（HTML 块、列表分隔符与嵌套符号、有序任务列表、表格单元格回调/换行、脚注定义与样式边距）、`tst_render_cjk`（CJK 强调规则）、`tst_render_math`（块级公式与回退）、`tst_render_model`（解析选项、脚注、行内公式行、块投影、透明容器展开、模型切换与销毁）、`tst_render_block_view`（动态视图懒创建、滚动、内容宽度与 CJK 横向拖动）。运行细节见 `tests/README.md`。
+CTest 默认注册两组测试：`RenderMarkQmlTests` 运行七套 QML 用例（覆盖布局、行内渲染、块级组件、CJK、数学、模型和动态块视图），`RenderMarkInstallConsumerTests` 验证安装、外部 `find_package(RenderMark)`、编译链接与 QML 启动。Android 等不具备独立进程消费测试的平台只运行适用的 QML 测试。运行细节见 `tests/README.md`，完整人工验收样例见 `tests/fixtures/feature-tour.md`。
+
+## API 文档生成
+
+项目根目录提供 `Doxyfile`，安装 Doxygen 后直接运行：
+
+```bash
+doxygen Doxyfile
+```
+
+输出位于 `build/doxygen/html/index.html`，不会写入源码文档目录。当前配置收录 11 个公开头文件、中英文 README 以及安装说明；注释正文为中文，文件、类、公开函数、信号、枚举与公开字段按 Doxygen 标签生成页面。头文件中的 `@file` 使用文件名，参数与返回值说明保持紧贴对应声明。
 
 ## 2.0 API 变化
 

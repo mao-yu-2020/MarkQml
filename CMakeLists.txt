@@ -152,8 +152,8 @@ endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Quick)
 
-# Optional native math renderer: JKQTMathText, provided by the jkqtplotter port
-# (vcpkg-ports/jkqtplotter) which is built against the local Qt installation.
+# 可选的原生数学渲染器：JKQTMathText，由基于本机 Qt 构建的
+# jkqtplotter port（vcpkg-ports/jkqtplotter）提供
 set(RENDERMARK_ENABLE_MATH_TEXT OFF)
 if(MARKQML_ENABLE_MATH)
     find_package(JKQTMathText6 CONFIG QUIET)
@@ -186,9 +186,9 @@ if(NOT TARGET libcmark-gfm OR NOT TARGET libcmark-gfm-extensions)
     if(CMARK_GFM_ROOT)
         list(APPEND _cmark_gfm_hints "${CMARK_GFM_ROOT}")
     endif()
-    # Debian/Ubuntu multiarch layouts place libraries in lib/<arch>-linux-gnu;
-    # CMake normally searches them implicitly, but list them explicitly so a
-    # custom CMARK_GFM_ROOT or a minimal toolchain behaves the same way.
+    # Debian/Ubuntu 的 multiarch 布局将库放在 lib/<arch>-linux-gnu 下；
+    # CMake 通常会自动搜索该目录，这里显式列出以保证自定义 CMARK_GFM_ROOT
+    # 或精简工具链的表现一致。
     set(_cmark_gfm_lib_suffixes lib lib64)
     if(CMAKE_LIBRARY_ARCHITECTURE)
         list(PREPEND _cmark_gfm_lib_suffixes "lib/${CMAKE_LIBRARY_ARCHITECTURE}")

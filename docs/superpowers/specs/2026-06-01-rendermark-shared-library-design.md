@@ -1,5 +1,7 @@
 # RenderMark Shared Library Design
 
+> **历史存档**：本设计对应 2026-06-01 的共享库改造决策，保留用于追溯背景。文中的旧源码布局、旧节点类和安装片段不代表现行接口；当前安装与目录契约见 `RenderMark/INSTALL_GUIDE.md` 和根 `README.md`。
+
 **Date:** 2026-06-01  
 **Status:** Approved  
 **Scope:** Convert `RenderMark` from a static library to a shared (dynamic) library with proper cross-platform export/import macros and updated CMake package config for external QML consumers.

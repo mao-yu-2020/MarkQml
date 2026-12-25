@@ -1,5 +1,7 @@
 # RenderMark 细粒度样式重构 Implementation Plan
 
+> **历史存档**：这是 2026-06-01 的实施计划快照，不用于当前施工。文中的平铺 QML 路径、旧样式字段、行号和逐步提交命令均为历史上下文；现行样式属主、目录结构与 API 见根 `README.md` 和 `RenderMark/` 当前源码。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 将 RenderMark.qml 的扁平 markStyle 重构为按节点类型划分的嵌套样式对象，并更新所有子组件以读取对应的新样式路径。

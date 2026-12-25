@@ -282,7 +282,7 @@ $$
 
     $$x^2$$
 
-> 预期：块级公式居中显示；引用块公式不带 `>`；fenced math 进入数学渲染，fenced code 与缩进代码保留源码；启用 JKQTMathText 时显示排版公式，关闭时回退为公式源码文本。
+> 预期：块级公式默认按内容宽度左对齐，不随容器宽度自动居中；内置公式组件设置 `centered: true` 时居中。引用块公式不带 `>`；fenced math 进入数学渲染，fenced code 与缩进代码保留源码；启用 JKQTMathText 时显示排版公式，关闭时回退为公式源码文本。
 
 ## 14. MathJax 兼容语法与文档宏
 
@@ -310,14 +310,26 @@ $$
 
 $$
 \newcommand{\vect}[1]{\mathbf{#1}}
-\newcommand{\RR}{\mathbb{R}}
+\providecommand{\RR}{\mathbb{R}}
 \DeclareMathOperator{\argmax}{arg\,max}
 \vect{x}\in\RR^n,\quad \argmax_{x}\in\RR f(x)
 $$
 
-后续行内公式仍使用同一组宏：\(\vect{z}\in\RR^3\)。
+后续行内公式仍使用同一组宏：\(\vect{z}\in\RR^3\)。下面两组公式分别验证首个参数的可选默认值与三种定义命令的覆盖顺序：
 
-> 预期：overbrace、underbrace、smallmatrix、可扩展箭头、逻辑符号、范数和 scoped color 正确渲染；`newcommand` 与 `DeclareMathOperator` 定义本身不显示，宏可跨后续公式使用。
+$$
+\newcommand{\greet}[2][D]{#1#2}
+\greet{X} \quad \greet[Y]{X}
+$$
+
+$$
+\newcommand{\tone}{first}
+\renewcommand{\tone}{third}
+\providecommand{\tone}{second}
+\tone
+$$
+
+> 预期：overbrace、underbrace、smallmatrix、可扩展箭头、逻辑符号、范数和 scoped color 正确渲染；`newcommand`、`renewcommand`、`providecommand` 与 `DeclareMathOperator` 定义本身不显示，宏可跨后续公式使用。可选参数公式依次显示 `DX` 与 `YX` 的数学文本；宏定义顺序公式最终显示 `third`，说明 `providecommand` 未覆盖已有定义。
 
 ## 15. MathML
 

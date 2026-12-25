@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 import RenderMark 1.0
 
-// Run this suite against a build configured with JKQTMATH_TEXT_ROOT.
+// 本测试套件需在配置 JKQTMATH_TEXT_ROOT 后运行。
 TestCase {
     name: "MathBlock"
     width: 500

@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
 
+if(POLICY QTP0004)
+    cmake_policy(SET QTP0004 NEW)
+endif()
+
 project(RenderMark LANGUAGES CXX VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -17,75 +21,75 @@ generate_export_header(RenderMark
 )
 
 set(RENDERMARK_QML_FILES
-    RenderMark.qml
-    MarkRenderHost.qml
-    MarkBlockView.qml
-    MarkBlockRepeater.qml
-    MarkRowNodeComponent.qml
-    MarkColumnNodeComponent.qml
-    MarkNodeComponent.qml
-    MarkNodeHeading.qml
-    MarkNodeText.qml
-    MarkNodeItem.qml
-    MarkNodeCode.qml
-    MarkNodeCodeBlock.qml
-    MarkNodeLink.qml
-    MarkNodeImage.qml
-    MarkNodeStrong.qml
-    MarkNodeEmphasis.qml
-    MarkNodeStrikethrough.qml
-    MarkNodeTable.qml
-    MarkNodeTableCell.qml
-    MarkNodeBlockQuote.qml
-    MarkNodeThematicBreak.qml
-    MarkNodeDocument.qml
-    MarkNodeParagraph.qml
-    MarkInlineText.qml
-    MarkNodeHtmlBlock.qml
-    MarkNodeFootnoteDefinition.qml
-    MarkNodeSoftbreak.qml
-    MarkNodeLinebreak.qml
-    MarkNodeHtmlInline.qml
-    MarkNodeFootnoteReference.qml
-    MarkNodeUnknown.qml
-    MarkNodeMathBlock.qml
-    MarkNodeMathInline.qml
-    MarkNodeMermaidBlock.qml
-    MarkNodeList.qml
+    qml/RenderMark.qml
+    qml/MarkRenderHost.qml
+    qml/MarkNodeComponent.qml
+    qml/views/MarkBlockView.qml
+    qml/views/MarkBlockRepeater.qml
+    qml/views/MarkRowNodeComponent.qml
+    qml/views/MarkColumnNodeComponent.qml
+    qml/inline/MarkInlineText.qml
+    qml/nodes/MarkNodeHeading.qml
+    qml/nodes/MarkNodeText.qml
+    qml/nodes/MarkNodeItem.qml
+    qml/nodes/MarkNodeCode.qml
+    qml/nodes/MarkNodeCodeBlock.qml
+    qml/nodes/MarkNodeLink.qml
+    qml/nodes/MarkNodeImage.qml
+    qml/nodes/MarkNodeStrong.qml
+    qml/nodes/MarkNodeEmphasis.qml
+    qml/nodes/MarkNodeStrikethrough.qml
+    qml/nodes/MarkNodeTable.qml
+    qml/nodes/MarkNodeTableCell.qml
+    qml/nodes/MarkNodeBlockQuote.qml
+    qml/nodes/MarkNodeThematicBreak.qml
+    qml/nodes/MarkNodeDocument.qml
+    qml/nodes/MarkNodeParagraph.qml
+    qml/nodes/MarkNodeHtmlBlock.qml
+    qml/nodes/MarkNodeFootnoteDefinition.qml
+    qml/nodes/MarkNodeSoftbreak.qml
+    qml/nodes/MarkNodeLinebreak.qml
+    qml/nodes/MarkNodeHtmlInline.qml
+    qml/nodes/MarkNodeFootnoteReference.qml
+    qml/nodes/MarkNodeUnknown.qml
+    qml/nodes/MarkNodeMathBlock.qml
+    qml/nodes/MarkNodeMathInline.qml
+    qml/nodes/MarkNodeMermaidBlock.qml
+    qml/nodes/MarkNodeList.qml
 )
 
 set(RENDERMARK_HEADERS
-    DocumentSource.h
-    Mark.h
-    MarkNodeModel.h
-    MarkRenderModel.h
-    MarkRenderProjection.h
-    MarkTree.h
-    MathTextItem.h
-    MathRenderer.h
-    MarkdownSupport.h
-    MarkdownSupportQml.h
-    MarkdownInlineRenderer.h
+    src/document/DocumentSource.h
+    src/parser/Mark.h
+    src/model/MarkNodeModel.h
+    src/model/MarkRenderModel.h
+    src/model/MarkRenderProjection.h
+    src/model/MarkTree.h
+    src/math/MathTextItem.h
+    src/math/MathRenderer.h
+    src/support/MarkdownSupport.h
+    src/support/MarkdownSupportQml.h
+    src/inline/MarkdownInlineRenderer.h
 )
 
 set(RENDERMARK_SOURCES
-    CmarkSession.cpp
-    CmarkSession.h
-    DocumentSource.cpp
-    Mark.cpp
-    MarkMath.cpp
-    MarkMath.h
-    MarkNodeModel.cpp
-    MarkRenderModel.cpp
-    MarkRenderProjection.cpp
-    MarkTree.cpp
-    MarkTreeBuilder.cpp
-    MarkTreeBuilder.h
-    MathTextItem.cpp
-    MathRenderer.cpp
-    MarkdownSupport.cpp
-    MarkdownSupportQml.cpp
-    MarkdownInlineRenderer.cpp
+    src/document/DocumentSource.cpp
+    src/parser/CmarkSession.cpp
+    src/parser/CmarkSession.h
+    src/parser/Mark.cpp
+    src/parser/MarkTreeBuilder.cpp
+    src/parser/MarkTreeBuilder.h
+    src/model/MarkNodeModel.cpp
+    src/model/MarkRenderModel.cpp
+    src/model/MarkRenderProjection.cpp
+    src/model/MarkTree.cpp
+    src/math/MarkMath.cpp
+    src/math/MarkMath.h
+    src/math/MathTextItem.cpp
+    src/math/MathRenderer.cpp
+    src/support/MarkdownSupport.cpp
+    src/support/MarkdownSupportQml.cpp
+    src/inline/MarkdownInlineRenderer.cpp
 )
 
 qt_add_qml_module(RenderMark
@@ -121,7 +125,12 @@ endif()
 
 target_include_directories(RenderMark
     PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/document>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/parser>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/model>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/math>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/inline>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/support>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
         $<INSTALL_INTERFACE:include/RenderMark>
 )
@@ -136,10 +145,9 @@ endif()
 
 include(GNUInstallDirs)
 
-# 提前定义 QML 安装路径（供后续 install 使用）
 set(CMAKE_INSTALL_QMLDIR "${CMAKE_INSTALL_LIBDIR}/qml" CACHE PATH "QML import path")
 
-# Install main shared library
+# 安装主共享库
 install(TARGETS RenderMark
     EXPORT RenderMarkTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -147,7 +155,7 @@ install(TARGETS RenderMark
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-# Install QML plugin into QML import path (needed for runtime QML engine loading)
+# 将 QML 插件安装到 QML 导入路径（运行时 QML 引擎加载所需）
 install(TARGETS RenderMarkplugin
     ARCHIVE DESTINATION ${CMAKE_INSTALL_QMLDIR}/RenderMark
     LIBRARY DESTINATION ${CMAKE_INSTALL_QMLDIR}/RenderMark
@@ -159,7 +167,7 @@ install(FILES ${RENDERMARK_HEADERS}
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/RenderMark
 )
 
-# Install generated export header
+# 安装生成的导出宏头文件
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/rendermark_export.h"
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/RenderMark
 )
@@ -262,9 +270,10 @@ endif()
 
 set(CMARK_GFM_BUNDLED TRUE)
 
-# 安装 QML 原始文件（便于外部开发时引用或调试）
-install(FILES ${RENDERMARK_QML_FILES}
+# 保留 qml/ 相对目录，确保与生成 qmldir 中的资源路径一致
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/qml/"
     DESTINATION ${CMAKE_INSTALL_QMLDIR}/RenderMark
+    FILES_MATCHING PATTERN "*.qml"
 )
 
 # 安装 qmldir 文件（QML 引擎识别模块所需）

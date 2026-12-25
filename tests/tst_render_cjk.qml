@@ -2,9 +2,8 @@ import QtQuick
 import QtTest
 import RenderMark 1.0
 
-// Run this suite against a build configured with CMARK_GFM_CJK_ROOT, i.e. the
-// cjk-friendly cmark-gfm fork. It intentionally exercises cases that plain
-// CommonMark/cmark-gfm leaves as literal text.
+// 本测试套件需在配置 CMARK_GFM_CJK_ROOT（对 CJK 友好的 cmark-gfm fork）后运行；
+// 特意覆盖纯 CommonMark/cmark-gfm 只会按字面文本处理、而本 fork 会转换的场景。
 TestCase {
     name: "CjkFriendly"
     width: 400

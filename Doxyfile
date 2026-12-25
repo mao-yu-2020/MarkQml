@@ -1,0 +1,43 @@
+# Doxygen 配置：从项目根目录执行 doxygen Doxyfile。
+PROJECT_NAME = "MarkQml / RenderMark"
+PROJECT_NUMBER = "2.0.0"
+PROJECT_BRIEF = "基于 Qt 6 与 QML 的原生 Markdown 渲染器"
+OUTPUT_LANGUAGE = Chinese
+OUTPUT_DIRECTORY = build/doxygen
+INPUT = README.md README_EN.md RenderMark/INSTALL_GUIDE.md \
+        RenderMark/src/document/DocumentSource.h \
+        RenderMark/src/parser/Mark.h \
+        RenderMark/src/model/MarkNodeModel.h \
+        RenderMark/src/model/MarkRenderModel.h \
+        RenderMark/src/model/MarkRenderProjection.h \
+        RenderMark/src/model/MarkTree.h \
+        RenderMark/src/math/MathTextItem.h \
+        RenderMark/src/math/MathRenderer.h \
+        RenderMark/src/support/MarkdownSupport.h \
+        RenderMark/src/support/MarkdownSupportQml.h \
+        RenderMark/src/inline/MarkdownInlineRenderer.h
+FILE_PATTERNS = *.h *.md
+RECURSIVE = NO
+INPUT_ENCODING = UTF-8
+MARKDOWN_SUPPORT = YES
+USE_MDFILE_AS_MAINPAGE = README.md
+JAVADOC_AUTOBRIEF = NO
+QT_AUTOBRIEF = NO
+EXTRACT_ALL = NO
+EXTRACT_PRIVATE = NO
+EXTRACT_STATIC = NO
+ENABLE_PREPROCESSING = YES
+MACRO_EXPANSION = YES
+GENERATE_HTML = YES
+HTML_OUTPUT = html
+HTML_COLORSTYLE_HUE = 205
+HTML_COLORSTYLE_SAT = 100
+HTML_COLORSTYLE_GAMMA = 80
+GENERATE_LATEX = NO
+GENERATE_XML = NO
+HAVE_DOT = NO
+WARN_IF_UNDOCUMENTED = YES
+WARN_IF_DOC_ERROR = YES
+WARN_NO_PARAMDOC = NO
+WARN_AS_ERROR = NO
+QUIET = NO

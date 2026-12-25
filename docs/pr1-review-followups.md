@@ -1,5 +1,7 @@
 # PR #1（Enhance Rendering）审阅遗留问题
 
+> **历史存档**：本表只记录该次 PR 合并时的审阅快照。其中的文件行号、旧组件名、问题状态与后续建议均不代表现行代码；当前实现以 `RenderMark/src/`、`RenderMark/qml/`、根 `README.md` 和现行测试为准。
+
 - 审阅对象：merge commit `5753f50`（Merge pull request #1 from LFRon/master）
 - PR 提交：44 个，改动 34 个文件（+2152 / −277）
 - 审阅依据：`stack/references/{qml,coding-style,modularization,logging-memory,cmake,vcpkg}.md`、`review/references/{qt-review-checklist,qt-qml-review-checklist}.md`

@@ -30,23 +30,29 @@ The following fixtures were rendered with `markdown-it` 15.0.3 using
 | Area | markdown-it behaviour | RenderMark target |
 | --- | --- | --- |
 | Raw HTML | renders raw HTML unless `html: false` escapes `<em>` as text | default `htmlPolicySafeSubset` sanitizes and renders the safe rich-text subset; `htmlPolicyEscape` is opt-in |
-| Links | rejects `javascript:`, `vbscript:`, `file:`, and most `data:` URLs | additionally only open `http`, `https`, and `mailto` from chat UI |
+| Links | rejects `javascript:`, `vbscript:`, `file:`, and most `data:` URLs | relative links and anchors can render, while automatic external opening is restricted to `http`, `https`, and `mailto` |
 | Tables | emits per-column `text-align:left/center/right` | map `alignments` to the native cell alignment |
-| Task lists | emits disabled checkbox plus label | render a native checkbox plus label |
+| Task lists | emits disabled checkbox plus label | render a native checkbox plus label; clicking emits `tasklistToggled` and leaves source write-back to the host |
 | Fenced code | keeps fence language in `language-*` class | keep the language label and code as plain text |
 | Softbreak | emits a source newline inside the paragraph (browsers render as a space) | default to a space; `preserveSoftBreaks` can show a visible break |
 | Inline code | escapes content and wraps it in `<code>` | escape content and use a monospace inline run |
-| Images | validates the source URL before rendering | constrain to container width and reject unsafe schemes |
+| Images | validates the source URL before rendering | reject unsafe schemes; resolve relative URLs against `baseUrl`; support local/data/remote sources and `allowRemoteImages` |
 
 ## Deliberate differences
 
-- `RenderMark` is a QML renderer, not an HTML renderer. It does not emit HTML
-  for the final document; the reference is used only to verify parsing and
-  security semantics.
-- The chat surface is read-only. Task-list checkboxes are display-only for now;
-  toggling would require writing back to the Markdown source.
-- Relative links are not opened from chat. `http`, `https`, and `mailto` are the
-  supported schemes until a product decision adds local-file navigation.
+- `RenderMark` renders the document with QML components rather than an embedded
+  browser. `parser.toHtml()` remains available as a parser output API, but the
+  on-screen renderer is native QML; `markdown-it` is used only as a parsing and
+  security reference.
+- Task-list toggling is host-controlled. Clicking emits
+  `tasklistToggled(node, checked)`; the library does not rewrite the source
+  Markdown by itself.
+- Link rendering and external opening are separate policies. Relative links and
+  anchors are renderable, whereas automatic desktop opening is limited to
+  `http`, `https`, and `mailto`. `openLinksExternally: false` lets the host
+  handle `linkActivated` itself.
+- Math formulas and Mermaid flowcharts are RenderMark extensions outside this
+  markdown-it parity baseline and are covered by their dedicated tests.
 
 ## Verification fixtures
 

@@ -1,5 +1,7 @@
 # RenderMark Shared Library Conversion — Implementation Plan
 
+> **历史存档**：这是 2026-06-01 的实施计划快照，不用于当前施工。文中原 `MarkNode`、旧平铺路径和当时的 CMake 片段仅代表当时状态；现行安装配置以 `RenderMark/CMakeLists.txt`、`RenderMark/INSTALL_GUIDE.md` 和现行源码为准。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Convert `RenderMark` from a static library to a shared (dynamic) library with proper cross-platform export/import macros and updated CMake package config for external QML consumers.

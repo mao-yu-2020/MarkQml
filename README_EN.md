@@ -12,8 +12,9 @@ A native **Qt 6 + QML** Markdown renderer: `cmark-gfm` parses the text into a la
 - **Data model → render model** — `MarkTree` keeps the complete layered structure; `MarkRenderModel` projects it into an ordered block list that views can traverse linearly, decoupling views from the AST shape
 - **Dual render views** — dynamic rendering (`MarkBlockView`) lazily creates visible blocks and owns scrolling; full rendering (`MarkBlockRepeater`) creates every block and sizes to content; both share one render model and node dispatch
 - **GFM extensions** — tables, strikethrough, task lists, autolinks, and footnotes (enabled by default, numbered in reference order with clickable jumps)
-- **Mermaid flowcharts (native)** — fenced `mermaid` `flowchart`/`graph` blocks render with native Qt Quick items and Canvas (no WebEngine or external process); unsupported diagram types fall back to the code block
-- **Math (optional)** — block `$$...$$` / `\[...\]` and inline `$...$` / `\(...\)` typeset natively by JKQTMathText, with a plain-text fallback; code spans and currency are not misdetected
+- **Math (optional)** — block `$$...$$` / `\[...\]`, inline `$...$` / `\(...\)`, `math` fenced blocks and MathML `<math>` are typeset by JKQTMathText, with text fallback when disabled or invalid. Block formulas default to content width and left alignment; macros (including optional default arguments), cross-formula macro state and common MathJax structures are supported, while code, link targets and currency are protected
+- **Remote images and resource policy** — relative local paths, `file:`, `qrc:`, `data:image/` and HTTP(S) images are supported; identical remote URLs share a request and `allowRemoteImages` can disable network loads
+- **Mermaid flowcharts (native)** — `mermaid` fenced `flowchart`/`graph` blocks support `LR`, `RL`, `TD`/`TB`, `BT`, common node shapes, chained edges and edge labels, drawn with native Qt Quick items and Canvas (no WebEngine or external process). Incomplete or unsupported input falls back to its source code block
 - **Inline rich-text layer** — C++ `MarkdownInlineRenderer` handles inline nodes, inline images (local / `data:` / remote resources), footnote superscripts and formulas while keeping node callbacks and `inlineHooks`
 - **HTML policy** — `htmlPolicy` defaults to the sanitized safe subset (renders raw HTML with CommonMark semantics while stripping scripts, event handlers and dangerous styles), with escaped text and raw rich text available explicitly
 - **CJK-friendly parsing (default)** — a cmark-gfm fork with corrected emphasis/strikethrough flanking rules
@@ -130,10 +131,10 @@ JKQTPlotter is not in the vcpkg registry, and the port deliberately does not dep
 ## Installing RenderMark for Other Projects
 
 ```bash
-# Run this in the build subdirectory that contains cmake_install.cmake (not build/ itself)
-cd build/<build-subdir>
-cmake --install . --prefix D:/temp
+cmake --install <configured-and-built-directory> --prefix D:/temp --config RelWithDebInfo
 ```
+
+See [`RenderMark/INSTALL_GUIDE.md`](RenderMark/INSTALL_GUIDE.md) for the installed tree and `qmldir` layout rules.
 
 ```
 D:/temp/
@@ -192,7 +193,7 @@ RenderMark {
 | Name | Description |
 |---|---|
 | `markdown` | Markdown string, re-parsed on change |
-| `source` | file path or `file://` URL, loaded on change |
+| `source` | local path, `file://` URL or Android `content://` URI, loaded on change |
 | `baseUrl` | base directory for relative images, derived from `source` |
 | `tree` | top-level `MarkTree` data model (from `parser.parse()`); each row carries roles and `childModel` |
 | `renderModel` | ordered render-block model (`MarkRenderModel`) projected from `tree`; the model views actually consume |
@@ -203,9 +204,11 @@ RenderMark {
 | `footnotes` | parse GFM footnotes (default `true`) |
 | `smartPunctuation` / `hardBreaks` / `validateUtf8` | cmark parser options, off by default |
 | `preserveSoftBreaks` | render soft line breaks as visible breaks (default `false`, rendered as a space) |
-| `htmlPolicy` | `htmlPolicySafeSubset` (default) / `htmlPolicyEscape` / `htmlPolicyRaw` |
+| `wrapContent` | wrap content to the host width (`false` by default; long lines can expand content width and scroll horizontally) |
+| `allowRemoteImages` | allow HTTP(S) remote images (default `true`) |
+| `htmlPolicy` | `htmlPolicyEscape` (0) / `htmlPolicySafeSubset` (1, default) / `htmlPolicyRaw` (2, trusted documents only) |
 | `inlineHooks` | inline node hooks: `{ type: function(node, defaultHtml) => html }` |
-| `openLinksExternally` | open safe links with the system browser by default (`true`) |
+| `openLinksExternally` | hand `http`, `https` and `mailto` links to the system browser by default (`true`) |
 | `fitContent` | `false` (default) uses the dynamic block view with lazy creation and owned scrolling; `true` uses the full block view sized to content, handing scrolling to the outer container |
 | `animate` | per-block fade-in shared by both views; turn off for token streaming |
 
@@ -230,9 +233,9 @@ Component.onCompleted: {
 }
 ```
 
-A custom file follows the same contract: declare `required property markNodeRow node` and `required property MarkRenderHost renderMark`. `node` is a value-type copy of the model row (the QML mapping of C++ `MarkNodeRow`, fields named after the roles); `renderMark` is the render host `MarkRenderHost`, exposing `style`, `nodeSources`, `baseUrl` and the link-safety policy. Relative paths resolve against the `MarkNodeComponent.qml` directory; use absolute URLs for files outside this module. Overrides only affect nodes created afterwards — reassign `markdown` / `tree` to rebuild what is already on screen.
+A custom file follows the same contract: declare `required property markNodeRow node` and `required property MarkRenderHost renderMark`. `node` is a value-type copy of the model row (the QML mapping of C++ `MarkNodeRow`, fields named after the roles); `renderMark` is the render host `MarkRenderHost`, exposing `style`, `nodeSources`, `baseUrl` and the link-safety policy. Relative paths resolve against the `MarkNodeComponent.qml` directory (built-in mappings use `nodes/...` and `views/...`); use absolute URLs for files outside this module. Overrides only affect nodes created afterwards — reassign `markdown` / `tree` to rebuild what is already on screen. The built-in block-math component exposes `centered`, default `false`; a custom wrapper can set `centered: true`.
 
-Replaceable keys are cmark type strings: `document`, `paragraph`, `heading`, `text`, `link`, `image`, `list`, `item`, `tasklist`, `code_block`, `code`, `block_quote`, `thematic_break`, `table`, `table_header`, `table_row`, `table_cell`, `strong`, `emph`, `strikethrough`, `html_block`, `html_inline`, `footnote_definition`, `footnote_reference`, `softbreak`, `linebreak`, `math_inline`, `unknown`.
+Replaceable keys are cmark type strings: `document`, `paragraph`, `heading`, `text`, `link`, `image`, `list`, `item`, `tasklist`, `code_block`, `code`, `block_quote`, `thematic_break`, `table`, `table_header`, `table_row`, `table_cell`, `strong`, `emph`, `strikethrough`, `html_block`, `mermaid_block`, `html_inline`, `footnote_definition`, `footnote_reference`, `softbreak`, `linebreak`, `math_inline`, `math_block`, `unknown`.
 
 ### Node callbacks and interaction signals
 
@@ -293,26 +296,31 @@ The core is a one-way chain: **data model → render model → view**. The parse
 
 ```
 MarkQml/
-├─ CMakeLists.txt            root config (vcpkg, switches, triplet)
-├─ vcpkg.json                manifest features
-├─ vcpkg-configuration.json  overlay port mount
-├─ vcpkg-ports/
-│  ├─ cmark-gfm-cjk/         CJK fork (same package name)
-│  └─ jkqtplotter/           JKQTMathText via local / Android Qt
-├─ main.cpp / Main.qml       demo app (open file, themes)
-├─ AndroidFilePicker.*       Android content:// file picking
-├─ RenderMark/               QML module + parser + models + views
-│  ├─ Mark.cpp               parser, produces the model tree
-│  ├─ MarkNodeModel.*        layered node data model (roles + childModel)
-│  ├─ MarkTree.*             top-level data model and queries
-│  ├─ MarkRenderProjection.* data model → block projection (transparent types)
-│  ├─ MarkRenderModel.*      view-facing ordered render-block list model
-│  ├─ MarkRenderHost.qml     render-host contract (style / links / node map)
-│  ├─ MarkBlockView.qml      dynamic render view (ListView, lazy blocks)
-│  ├─ MarkBlockRepeater.qml  full render view (Column + Repeater)
-│  └─ MarkNodeComponent.qml  node dispatcher (Loader)
-├─ tests/                    QML regression tests and fixtures
-└─ docs/                     design and review documents
+├─ CMakeLists.txt            root config (vcpkg, switches, triplets, tests)
+├─ Doxyfile                  Doxygen configuration
+├─ vcpkg.json / vcpkg-configuration.json
+├─ vcpkg-ports/              cmark-gfm-cjk and jkqtplotter overlay ports
+├─ main.cpp / Main.qml       demo application
+├─ AndroidFilePicker.*       Android content:// file picker
+├─ RenderMark/
+│  ├─ CMakeLists.txt         QML module, install and export rules
+│  ├─ cmake/                 RenderMarkConfig.cmake.in
+│  ├─ src/
+│  │  ├─ document/           DocumentSource and document base URLs
+│  │  ├─ parser/             Mark, cmark session, preprocessing and AST builder
+│  │  ├─ model/              node model, tree, projection and render model
+│  │  ├─ math/               math typesetting and MathTextItem
+│  │  ├─ inline/             MarkdownInlineRenderer
+│  │  └─ support/            URL/HTML policy and QML wrappers
+│  └─ qml/
+│     ├─ RenderMark.qml      root component and render-mode switching
+│     ├─ MarkRenderHost.qml  style, themes, signals and node map
+│     ├─ MarkNodeComponent.qml
+│     ├─ views/              dynamic/full views and recursive containers
+│     ├─ inline/             MarkInlineText
+│     └─ nodes/              AST node renderers
+├─ tests/                    QML tests, install-consumer test and fixtures
+└─ docs/                     parity, review records and historical archives
 ```
 
 ## Tests
@@ -328,7 +336,17 @@ qmltestrunner -input tests/tst_render_mark.qml \
   -import build -import build/RenderMark
 ```
 
-Seven suites: `tst_render_mark` (layout, tables, task lists, code blocks, HTML escaping, link safety and mode switching), `tst_render_inline` (inline image resources, inline math, footnote references, hooks/callbacks and HTML policy), `tst_render_blocks` (HTML blocks, list delimiters/nested glyphs, ordered task lists, table cell callbacks/wrapping, footnote definitions and style margins), `tst_render_cjk` (CJK emphasis rules), `tst_render_math` (block formulas and fallback), `tst_render_model` (parser options, footnotes, inline math rows, block projection, transparent containers, model switching and destruction), and `tst_render_block_view` (dynamic view lazy creation, scrolling, content width and CJK panning). See `tests/README.md` for details.
+CTest registers `RenderMarkQmlTests` for the seven QML suites (layout, inline rendering, block components, CJK, math, models and the dynamic block view) and `RenderMarkInstallConsumerTests` for installation, external `find_package(RenderMark)`, compilation, linking and QML startup. Platforms such as Android that cannot run a separate consumer process only register the applicable QML tests. See `tests/README.md` for details and `tests/fixtures/feature-tour.md` for the manual acceptance fixture.
+
+## API Documentation
+
+Run Doxygen from the repository root:
+
+```bash
+doxygen Doxyfile
+```
+
+HTML output is written to `build/doxygen/html/index.html`. The configuration documents the 11 public headers, both README files and the installation guide; source comments are written in Chinese and use Doxygen tags for files, classes, public functions, signals, enums and public fields.
 
 ## 2.0 API Changes
 

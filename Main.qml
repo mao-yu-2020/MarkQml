@@ -4,6 +4,10 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import RenderMark
 
+/**
+ * @file Main.qml
+ * @brief MarkQml 桌面与移动端示例主窗口。
+ */
 Window {
     id: mainWindow
     width: 1024

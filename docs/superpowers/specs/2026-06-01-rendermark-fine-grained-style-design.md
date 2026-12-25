@@ -1,5 +1,7 @@
 # RenderMark 细粒度节点样式设计
 
+> **历史存档**：本设计对应 2026-06-01 的代码状态，保留用于追溯决策背景。文中的“目前”描述、平铺文件路径与旧字段清单均不是现行接口；当前样式定义见 `RenderMark/qml/MarkRenderHost.qml`。
+
 ## 1. 背景与目标
 
 目前 `RenderMark.qml` 中的 `markStyle` 是一个扁平的 `QtObject`，仅提供 7 个通用样式属性（`textColor`、`linkColor`、`codeBackground` 等）。所有节点组件（`MarkNodeText`、`MarkNodeCodeBlock`、`MarkNodeHeading` 等）共用这些属性，导致：
