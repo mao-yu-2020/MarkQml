@@ -33,13 +33,6 @@ endif()
 option(MARKQML_USE_CMARK_CJK "Use the CJK-friendly cmark-gfm fork (overlay port) instead of upstream" ON)
 # 数学后端由 jkqtplotter overlay port 构建：桌面用本机 Qt，Android 用 Android Qt。
 option(MARKQML_ENABLE_MATH "Native math rendering via JKQTMathText" ON)
-# 旧版本 Android 构建强制关闭数学渲染，缓存里会留下 OFF；对已有构建目录做一次性迁移。
-if(_markqml_building_android AND NOT MARKQML_MATH_ANDROID_MIGRATED)
-    if(NOT MARKQML_ENABLE_MATH)
-        set(MARKQML_ENABLE_MATH ON CACHE BOOL "Native math rendering via JKQTMathText" FORCE)
-    endif()
-    set(MARKQML_MATH_ANDROID_MIGRATED ON CACHE INTERNAL "Android math default migration")
-endif()
 if(MARKQML_USE_CMARK_CJK)
     set(_markqml_manifest_features cmark-cjk)
 else()
@@ -379,10 +372,7 @@ if(MARKQML_ENABLE_TESTS)
         string(JOIN "${_markqml_path_sep}" _markqml_lib_path ${_markqml_test_lib_dirs})
         set(_markqml_test_lib_env "${_markqml_lib_var}=${_markqml_lib_path}${_markqml_path_sep}${_markqml_loader}")
 
-        set(_markqml_test_platform_env "")
-        if(NOT WIN32)
-            set(_markqml_test_platform_env "QT_QPA_PLATFORM=offscreen")
-        endif()
+        set(_markqml_test_platform_env "QT_QPA_PLATFORM=offscreen")
         add_test(NAME RenderMarkQmlTests
             COMMAND ${CMAKE_COMMAND} -E env
                 ${_markqml_test_platform_env}
@@ -394,6 +384,7 @@ if(MARKQML_ENABLE_TESTS)
         )
         set_tests_properties(RenderMarkQmlTests PROPERTIES
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+            TIMEOUT 60
         )
         message(STATUS "MarkQml: QML tests registered with CTest (ctest --test-dir <build>)")
     else()

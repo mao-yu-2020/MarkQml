@@ -61,6 +61,7 @@ Item {
             edges: []
         }
         var lines = String(text || "").replace(/\r/g, "").split("\n")
+        let hasFlowchartDeclaration = false
 
         function ensureNode(id, label) {
             if (!id)
@@ -175,11 +176,14 @@ Item {
                 continue
             var directionMatch = /^(flowchart|graph)\s+(LR|RL|TD|TB|BT)\b/i.exec(line)
             if (directionMatch) {
+                hasFlowchartDeclaration = true
                 result.direction = directionMatch[2].toUpperCase()
                 continue
             }
-            if (/^(flowchart|graph)\s*$/i.test(line))
+            if (/^(flowchart|graph)\s*$/i.test(line)) {
+                hasFlowchartDeclaration = true
                 continue
+            }
             if (/^(subgraph|end|classDef|class|style|linkStyle|click)\b/i.test(line))
                 continue
 
@@ -219,7 +223,7 @@ Item {
             }
         }
 
-        result.ok = result.order.length > 0
+        result.ok = hasFlowchartDeclaration && result.order.length > 0
         return result
     }
 

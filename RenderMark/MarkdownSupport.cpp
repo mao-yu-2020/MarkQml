@@ -92,6 +92,9 @@ bool isSafeImageUrl(const QString &url)
         if (c.unicode() < 0x20)
             return false;
     }
+    static const QRegularExpression windowsDriveRe(QStringLiteral("^[A-Za-z]:[/\\\\]"));
+    if (windowsDriveRe.match(value).hasMatch())
+        return true;
     const QRegularExpression schemeRe(
         QStringLiteral("^([a-zA-Z][a-zA-Z0-9+.-]*):"));
     const QRegularExpressionMatch match = schemeRe.match(value);

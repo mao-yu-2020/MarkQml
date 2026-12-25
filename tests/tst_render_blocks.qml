@@ -179,10 +179,14 @@ TestCase {
 
     function test_mermaid_unsupported_falls_back_to_source() {
         var item = renderComponent.createObject(this)
+        var mermaidItem = null
+        item.mermaidBlockNodeCallback = function(nodeItem) { mermaidItem = nodeItem }
         item.markdown = "```mermaid\nsequenceDiagram\n  A->>B: hello\n```"
         wait(120)
         var text = textOf(item)
         verify(text.indexOf("sequenceDiagram") >= 0)
+        verify(mermaidItem !== null)
+        verify(!mermaidItem.diagram.ok)
         verify(item.contentHeight > 20)
         item.destroy()
     }

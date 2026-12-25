@@ -698,6 +698,8 @@ Flickable {
         var value = String(url).trim()
         if (!value || /[\u0000-\u001f]/.test(value))
             return false
+        if (/^[a-z]:[\/\\]/i.test(value))
+            return true
         var match = value.match(/^([a-z][a-z0-9+.-]*):/i)
         if (!match)
             return true
