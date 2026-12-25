@@ -6,14 +6,11 @@ import RenderMark
 /**
  * @brief Rich-text renderer for one Markdown inline container.
  *
- * Markdown inline nodes (text, strong, emphasis, links, code, ...) must be
- * laid out as one text flow, otherwise long paragraphs cannot wrap and inline
- * formatting is broken across separate QML Labels. This component converts the
- * AST subtree into a small Qt rich-text document and renders it with a
- * read-only TextEdit so selection/copy and link activation keep working.
- *
- * HTML is deliberately escaped; raw Markdown HTML is never executed. Link
- * schemes are delegated to RenderMark.isSafeUrl().
+ * The actual inline model traversal and safe HTML emission live in C++
+ * (MarkdownInlineRenderer). That renderer also injects image and inline-math
+ * resources into this TextEdit's QTextDocument, so mixed text/image
+ * paragraphs, linked images, multiple images, footnotes and $...$ formulas
+ * all flow correctly inside one selectable rich-text block.
  */
 TextEdit {
     id: root
@@ -28,7 +25,21 @@ TextEdit {
     property bool isTableCell: false
     property bool isHeaderCell: false
 
+    /** Table cells wrap inside their measured column width. */
+    property bool wrapLines: false
+
+    /** Width available from the enclosing block when wrapContent is enabled. */
+    property real availableWidth: -1
+
     readonly property var astStyle: renderMark.style
+    readonly property bool wrapToHost: renderMark ? renderMark.wrapContent : false
+    readonly property real resolvedLineHeight: {
+        if (headingLevel > 0)
+            return astStyle.headingStyle.lineHeight
+        if (isTableCell)
+            return astStyle.tableStyle.lineHeight
+        return astStyle.paragraphStyle.lineHeight
+    }
 
     function escapeHtml(value) {
         var text = value === undefined || value === null ? "" : String(value)
@@ -38,107 +49,6 @@ TextEdit {
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&#39;")
-    }
-
-    function escapeAttr(value) {
-        return escapeHtml(value).replace(/\n/g, "&#10;")
-    }
-
-    function isSafeImageSource(url) {
-        if (!url)
-            return false
-        var value = String(url).trim()
-        if (!value)
-            return false
-        return /^(file:|qrc:|data:image\/|https?:\/\/|\/|\.{1,2}\/)/i.test(value)
-            || value.indexOf("://") === -1
-    }
-
-    function resolveImageSource(url) {
-        if (!url)
-            return ""
-        var value = String(url).trim()
-        if (/^(file:|qrc:|data:image\/|https?:\/\/)/i.test(value))
-            return value
-        if (renderMark.baseUrl) {
-            var base = renderMark.baseUrl.toString()
-            if (base.length && base.charAt(base.length - 1) !== "/")
-                base += "/"
-            return base + value.replace(/\\/g, "/")
-        }
-        return value
-    }
-
-    function renderChildren(node) {
-        if (!node.childModel)
-            return ""
-        var children = node.childModel
-        var out = ""
-        for (var i = 0; i < children.count; ++i)
-            out += renderNode(children.at(i))
-        return out
-    }
-
-    function renderNode(node) {
-        var type = node.type
-        if (type === "text")
-            return escapeHtml(node.content)
-        if (type === "softbreak")
-            return " "
-        if (type === "linebreak")
-            return "<br/>"
-        if (type === "strong")
-            return "<b>" + renderChildren(node) + "</b>"
-        if (type === "emph")
-            return "<i>" + renderChildren(node) + "</i>"
-        if (type === "strikethrough")
-            return "<s>" + renderChildren(node) + "</s>"
-
-        if (type === "code") {
-            var codeColor = astStyle.codeStyle.color
-            var codeBg = astStyle.codeStyle.background
-            return "<span style=\"font-family:monospace; color:" + codeColor
-                + "; background-color:" + codeBg + ";\">"
-                + escapeHtml(node.content) + "</span>"
-        }
-
-        if (type === "link") {
-            var label = renderChildren(node)
-            var href = node.url || ""
-            if (!renderMark.isSafeUrl(href))
-                return label
-            var linkColor = astStyle.linkStyle.color
-            return "<a href=\"" + escapeAttr(href) + "\" style=\"color:" + linkColor
-                + "; text-decoration:underline;\">" + label + "</a>"
-        }
-
-        if (type === "image") {
-            // QML rich text can only resolve resource-style image URLs; file
-            // and network sources would become broken images. A paragraph
-            // containing just an image is handled by MarkNodeParagraph and
-            // MarkNodeImage instead. For a mixed text/image paragraph keep a
-            // discoverable link placeholder.
-            var src = node.url || ""
-            var alt = node.plainText || ""
-            if (!isSafeImageSource(src))
-                return escapeHtml(alt || src)
-            var resolved = resolveImageSource(src)
-            if (!renderMark.isSafeUrl(resolved))
-                return escapeHtml(alt || resolved)
-            return "<a href=\"" + escapeAttr(resolved) + "\">"
-                + qsTr("[图片: %1]").arg(escapeHtml(alt || resolved)) + "</a>"
-        }
-
-        if (type === "html_inline" || type === "html_block")
-            return escapeHtml(node.content)
-        if (type === "footnote_reference")
-            return "[" + escapeHtml(node.content) + "]"
-        if (type === "unknown")
-            return escapeHtml(node.content || node.plainText)
-
-        if (node.childModel && node.childModel.count > 0)
-            return renderChildren(node)
-        return escapeHtml(node.content)
     }
 
     readonly property int effectiveFontSize: {
@@ -152,6 +62,8 @@ TextEdit {
             case 6: return astStyle.headingStyle.h6Size
             }
         }
+        if (isTableCell && astStyle.tableStyle.fontSize > 0)
+            return astStyle.tableStyle.fontSize
         return astStyle.paragraphStyle.fontSize
     }
 
@@ -161,7 +73,7 @@ TextEdit {
     cursorVisible: false
     activeFocusOnPress: false
     textFormat: TextEdit.RichText
-    wrapMode: TextEdit.NoWrap
+    wrapMode: (wrapLines || wrapToHost) ? TextEdit.Wrap : TextEdit.NoWrap
     textMargin: 0
     padding: 0
     leftPadding: 0
@@ -169,19 +81,57 @@ TextEdit {
     topPadding: 0
     bottomPadding: 0
 
-    width: implicitWidth
+    width: wrapToHost && availableWidth > 0 ? availableWidth : implicitWidth
     height: contentHeight
 
-    color: astStyle
-        ? (headingLevel > 0 ? astStyle.headingStyle.color : astStyle.paragraphStyle.color)
-        : "#1a1a2e"
+    color: headingLevel > 0 ? astStyle.headingStyle.color : astStyle.paragraphStyle.color
     font.pixelSize: effectiveFontSize
     font.bold: headingLevel > 0 || isHeaderCell
 
-    text: root.renderChildren(root.node)
+    MarkdownInlineRenderer {
+        id: inlineRenderer
+        node: root.node
+        renderMark: root.renderMark
+        textDocument: root.textDocument
+        headingLevel: root.headingLevel
+        isTableCell: root.isTableCell
+        isHeaderCell: root.isHeaderCell
+        availableWidth: (root.wrapToHost || root.wrapLines) ? root.width : 0
+        styleConfig: root.renderMark.inlineStyleConfig()
+    }
+
+    text: inlineRenderer.html
+
+    function applyLineSpacing() {
+        if (!inlineRenderer)
+            return
+        inlineRenderer.applyLineHeight(resolvedLineHeight > 0 ? resolvedLineHeight : 1.0)
+    }
+
+    onTextChanged: Qt.callLater(applyLineSpacing)
+    onResolvedLineHeightChanged: Qt.callLater(applyLineSpacing)
+    Component.onCompleted: Qt.callLater(applyLineSpacing)
 
     onLinkActivated: function(link) {
-        if (root.renderMark)
+        if (link.indexOf("footnote://") === 0) {
+            var index = parseInt(link.substring("footnote://".length))
+            if (!isNaN(index) && root.renderMark.activateFootnote)
+                root.renderMark.activateFootnote(index, root.node)
+            return
+        }
+        if (link.indexOf("markdown-image-click://") === 0) {
+            var raw = link.substring("markdown-image-click://".length)
+            try {
+                raw = decodeURIComponent(raw)
+            } catch (error) {
+            }
+            if (root.renderMark.activateImage)
+                root.renderMark.activateImage(raw, root.node)
+            return
+        }
+        if (root.renderMark.activateLink)
+            root.renderMark.activateLink(link, root.node)
+        else
             root.renderMark.openLink(link)
     }
 }
